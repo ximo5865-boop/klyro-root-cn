@@ -69,7 +69,11 @@ object InjectServer {
     private fun refreshMouseDevices() {
         val ids = runCatching {
             android.view.InputDevice.getDeviceIds().filter { id ->
-                android.view.InputDevice.getDevice(id)?.supportsSource(android.view.InputDevice.SOURCE_MOUSE) == true
+                val dev = android.view.InputDevice.getDevice(id)
+                // 仅收集纯鼠标设备，排除附带 SOURCE_MOUSE 描述符的物理键盘，避免每次触控注入假鼠标悬停退出事件
+                dev != null &&
+                    dev.supportsSource(android.view.InputDevice.SOURCE_MOUSE) &&
+                    dev.keyboardType != android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC
             }.toIntArray()
         }.getOrDefault(IntArray(0))
         if (!ids.contentEquals(mouseDeviceIds)) {
@@ -315,7 +319,7 @@ object InjectServer {
         passOn = on; passW = screenW; passH = screenH
         synchronized(readers) {
             for (r in readers.values) {
-                if (!r.device.isTouch) continue
+                if (!r.device.isTouch || r.device.isKeyboard) continue
                 if (on) {
                     if (passScale.containsKey(r.device.path)) continue
                     val mx = r.absMax(Evdev.ABS_MT_POSITION_X)

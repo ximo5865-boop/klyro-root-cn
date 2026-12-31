@@ -442,7 +442,12 @@ private fun inputDeviceNames(): List<Pair<String, String>> =
         .filter { !it.isVirtual }
         .mapNotNull { d ->
             val keyboard = d.keyboardType == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC
-            val mouse = d.supportsSource(android.view.InputDevice.SOURCE_MOUSE)
+            val hasMouseSource = d.supportsSource(android.view.InputDevice.SOURCE_MOUSE) ||
+                d.supportsSource(android.view.InputDevice.SOURCE_MOUSE_RELATIVE)
+            val nameLooksLikePointer = d.name.contains("Mouse", ignoreCase = true) ||
+                d.name.contains("Touchpad", ignoreCase = true) ||
+                d.name.contains("Trackpad", ignoreCase = true)
+            val mouse = if (keyboard) nameLooksLikePointer && hasMouseSource else hasMouseSource
             when {
                 keyboard && mouse -> d.name to tr("Keyboard + mouse", "Teclado + mouse", "键盘 + 鼠标")
                 keyboard -> d.name to tr("Keyboard", "Teclado", "键盘")

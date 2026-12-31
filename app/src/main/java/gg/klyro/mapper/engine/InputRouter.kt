@@ -179,7 +179,9 @@ class InputRouter(private val engine: MappingEngine, private val injector: Touch
             if (down && !repeat && freshDown) toggleLock()
             return
         }
-        engine.onKey(code, meta, down, repeat || (down && !freshDown))
+        // 只在硬件明确上报 repeat (value == 2) 时才视为长按重复；
+        // 避免丢 UP 事件或重置后新按下被 keysDown 残留误判成重复键而丢弃。
+        engine.onKey(code, meta, down, repeat)
     }
 
     private fun onMouseButton(ev: RawInput) {

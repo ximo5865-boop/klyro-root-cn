@@ -52,6 +52,7 @@ class MappingEngine(
     private val repeatJobs = HashMap<Int, Job>()
     private val dpadPressed = HashMap<Int, MutableSet<Int>>() // id do analógico → direções (0=cima 1=esq 2=baixo 3=dir)
     private val dpadDown = HashSet<Int>()
+    private val dpadJobs = HashMap<Int, Job>()
     private var aimActive = false
     private var aimPointerId = 2000
     private var aimX = 0f
@@ -186,6 +187,8 @@ class MappingEngine(
         val norm = normalizeKeyCode(keyCode)
         if (down) {
             if (repeat) return activeByKey.containsKey(norm) || dpadUses(keyCode, meta)
+            // 如果之前因状态重置导致旧映射残留，先去重，确保重新按下一定生效
+            if (activeByKey.containsKey(norm)) return true
             var used = false
             mapping.components.filter { visible(it) }.forEach { c ->
                 when (c.type) {
@@ -278,13 +281,40 @@ class MappingEngine(
         if (3 in dirs) dx += 1
         val id = pid(c)
         if (dx == 0f && dy == 0f) {
+            dpadJobs.remove(c.id)?.cancel()
             if (dpadDown.remove(c.id)) injector.up(id)
             return
         }
         val len = hypot(dx, dy)
-        val reach = sizePx(c) / 2 * c.sensitivity.coerceIn(0.3f, 1f)
-        if (dpadDown.add(c.id)) injector.down(id, cx(c), cy(c))
-        injector.move(id, cx(c) + dx / len * reach, cy(c) + dy / len * reach)
+        val centerX = cx(c)
+        val centerY = cy(c)
+        val reach = sizePx(c) / 2f * c.sensitivity.coerceIn(0.3f, 1f)
+        val targetX = centerX + dx / len * reach
+        val targetY = centerY + dy / len * reach
+        if (dpadDown.add(c.id)) {
+            // 首次按下摇杆：先在中心点落指，跨帧（约 12ms + 12ms）平滑拉向目标方向，
+            // 避免 DOWN 与 MOVE 落入同一游戏帧导致火影忍者 / Unity 摇杆不识别位移。
+            dpadJobs.remove(c.id)?.cancel()
+            injector.down(id, centerX, centerY)
+            val midX = centerX + dx / len * (reach * 0.5f)
+            val midY = centerY + dy / len * (reach * 0.5f)
+            dpadJobs[c.id] = scope.launch {
+                delay(12)
+                synchronized(this@MappingEngine) {
+                    if (c.id !in dpadDown) return@launch
+                    injector.move(id, midX, midY)
+                }
+                delay(12)
+                synchronized(this@MappingEngine) {
+                    if (c.id !in dpadDown) return@launch
+                    injector.move(id, targetX, targetY)
+                }
+            }
+        } else {
+            // 摇杆已处于按住状态：取消未完成的起手过渡，立即更新到最新方向
+            dpadJobs.remove(c.id)?.cancel()
+            injector.move(id, targetX, targetY)
+        }
     }
 
     /**
@@ -373,6 +403,8 @@ class MappingEngine(
         keyDownAt.clear()
         activeByKey.clear()
         activeByMouse.clear()
+        dpadJobs.values.forEach { it.cancel() }
+        dpadJobs.clear()
         dpadPressed.clear()
         dpadDown.clear()
         if (aimActive) injector.up(aimPointerId)

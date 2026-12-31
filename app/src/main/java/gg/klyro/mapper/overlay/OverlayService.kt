@@ -139,6 +139,7 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
         val screenH = minOf(dm.widthPixels, dm.heightPixels).toFloat()
         engine = MappingEngine(injector, dm.density, screenW, screenH)
         router = InputRouter(engine, injector)
+        router.controlsOn = controlsOn.value && inGame.value
         injector.addInputListener(inputListener)
         gg.klyro.mapper.mapping.Hotkeys.load(this)
         injector.sendIgnoredDevices()
@@ -185,14 +186,32 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
         }
     }
 
+    private var awayCount = 0
+
+    private fun isTransientSystemPkg(pkg: String): Boolean =
+        pkg == "android" ||
+            pkg == "com.android.systemui" ||
+            pkg.startsWith("com.oplus.") ||
+            pkg.startsWith("com.coloros.") ||
+            pkg.startsWith("com.heytap.") ||
+            pkg.contains("inputmethod", ignoreCase = true) ||
+            pkg.contains("keyboard", ignoreCase = true)
+
     private fun updateInGameVisibility(fg: String) {
         val target = gamePackage
         if (fg.isBlank() || target.isNullOrBlank()) return
-        // Se a própria janela do nosso overlay (menu lateral ou editor) estiver com foco, continua mostrando
+        // 忽略 OPPO ColorOS 游戏助手、音量条、手势条、输入法等瞬时系统浮层，防止走位中途被误判切出游戏
+        if (isTransientSystemPkg(fg)) return
         val visible = fg == target || (fg == packageName && (editor != null || sheetOpen || locked.value))
+        if (visible) {
+            awayCount = 0
+        } else {
+            awayCount++
+            if (awayCount < 2) return
+        }
+        router.controlsOn = controlsOn.value && visible
         if (inGame.value == visible) return
         inGame.value = visible
-        router.controlsOn = controlsOn.value && visible
         if (!visible) {
             if (locked.value) router.setLocked(false)
             if (sheetOpen) setSheetOpen(false)
@@ -217,6 +236,7 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
         reloadMapping()
         settings.value = mappings.loadSettings()
         engine.settings = settings.value
+        router.controlsOn = controlsOn.value && inGame.value
         injector.start()
         if (bubble == null) show()
         return START_NOT_STICKY
@@ -561,6 +581,7 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
         editorParams = null
         router.editing = false
         reloadMapping()
+        router.controlsOn = controlsOn.value && inGame.value
         controls?.visibility = View.VISIBLE
         bubble?.visibility = View.VISIBLE
     }

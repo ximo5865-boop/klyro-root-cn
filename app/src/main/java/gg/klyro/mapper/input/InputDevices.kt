@@ -47,21 +47,20 @@ fun inputSummary(context: Context): Flow<InputSummary> = callbackFlow<InputSumma
             val d = im.getInputDevice(id) ?: return@mapNotNull null
             if (d.isVirtual) return@mapNotNull null
             val keyboard = d.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
-            val mouse = d.supportsSource(InputDevice.SOURCE_MOUSE) ||
-                d.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE) ||
-                d.name.contains("Mouse", ignoreCase = true)
+            val hasMouseSource = d.supportsSource(InputDevice.SOURCE_MOUSE) ||
+                d.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+            // 许多 USB/蓝牙机械键盘会附带复合 HID 指针描述符而被标上 SOURCE_MOUSE；
+            // 若该设备本身是字母键盘，仅当名字明确为触控板/鼠标或具备独立相对鼠标源时才同时算鼠标。
+            val nameLooksLikePointer = d.name.contains("Mouse", ignoreCase = true) ||
+                d.name.contains("Touchpad", ignoreCase = true) ||
+                d.name.contains("Trackpad", ignoreCase = true)
+            val mouse = if (keyboard) {
+                nameLooksLikePointer && hasMouseSource
+            } else {
+                hasMouseSource || d.name.contains("Mouse", ignoreCase = true)
+            }
             if (!keyboard && !mouse) return@mapNotNull null
             ConnectedDevice(id, d.name, keyboard, mouse, d.isExternal)
-        }.toMutableList()
-        // Quando o PointerCapture está ativo (ex.: LDPlayer / BlueStacks), o InputReader reconfigura o mouse como
-        // "VirtualMouse" e remove temporariamente o SOURCE_MOUSE da lista pública do InputManager.
-        if (list.none { it.isMouse }) {
-            val hasMouseInProc = runCatching {
-                java.io.File("/proc/bus/input/devices").readText().contains("mouse", ignoreCase = true)
-            }.getOrDefault(false)
-            if (hasMouseInProc || list.any { it.isKeyboard }) {
-                list.add(ConnectedDevice(-99, "Mouse", isKeyboard = false, isMouse = true, isExternal = true))
-            }
         }
         return InputSummary(list)
     }
