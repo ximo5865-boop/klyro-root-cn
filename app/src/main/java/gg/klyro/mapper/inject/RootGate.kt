@@ -72,6 +72,23 @@ object RootGate {
         }
     }
 
+    /** 同步执行 Root 命令并返回标准输出（用于诊断日志查看）。 */
+    fun execOutput(command: String, timeoutMs: Long = 5_000L): String {
+        return try {
+            val proc = ProcessBuilder("su", "-c", command)
+                .redirectErrorStream(true)
+                .start()
+            val finished = proc.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+            if (!finished) {
+                proc.destroyForcibly()
+                return "(timeout)"
+            }
+            runCatching { proc.inputStream.bufferedReader().use { it.readText() } }.getOrDefault("")
+        } catch (e: Exception) {
+            "error: ${e.message}"
+        }
+    }
+
     /**
      * 以脱离会话（setsid / 子 shell 后台）的方式启动常驻 Root 守护进程，
      * 确保 su 父进程退出后映射服务继续在后台稳定运行。

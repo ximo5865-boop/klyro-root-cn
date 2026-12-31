@@ -403,6 +403,49 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
                 }
             }
 
+            // 底层输入诊断（方便排查特定键盘节点）
+            Text(
+                tr("Input diagnostics", "Diagnóstico de entrada", "底层输入诊断"),
+                style = MaterialTheme.typography.labelLarge,
+                color = KlyroColors.TextMuted,
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+            )
+            var diagLog by remember { mutableStateOf<String?>(null) }
+            KlyroCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            tr("Check detected /dev/input devices & server log", "Ver dispositivos /dev/input e log do servidor", "查看服务端识别到的键盘节点与运行日志"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = KlyroColors.TextMuted,
+                            modifier = Modifier.weight(1f),
+                        )
+                        KlyroButton(
+                            tr("Inspect", "Ver log", "查看日志"),
+                            onClick = {
+                                scope.launch {
+                                    diagLog = withContext(Dispatchers.IO) {
+                                        RootGate.execOutput("tail -n 25 /data/local/tmp/klyro-server.log 2>&1; echo '--- input devices ---'; grep -E '^(N:|H:)' /proc/bus/input/devices 2>&1 | tail -n 24")
+                                            .ifBlank { tr("(log is empty)", "(log vazio)", "（暂无日志，请先启动映射服务）") }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    diagLog?.let { logText ->
+                        Text(
+                            logText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.85f),
+                        )
+                    }
+                }
+            }
+
             // 界面语言（默认简体中文）
             Text(
                 stringResource(R.string.lang_title),

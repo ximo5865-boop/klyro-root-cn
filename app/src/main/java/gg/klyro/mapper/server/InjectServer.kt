@@ -111,7 +111,10 @@ object InjectServer {
         val authToken = args.getOrNull(3).orEmpty()
         args.getOrNull(1)?.let { dir ->
             runCatching { System.load("$dir/libklyroinput.so") }
-                .onSuccess { println("lib ok: $dir") }
+                .onSuccess {
+                    Evdev.libLoaded = true
+                    println("lib ok: $dir")
+                }
                 .onFailure { System.err.println("lib: ${it.message}") }
         }
 
@@ -194,6 +197,9 @@ object InjectServer {
                     println("dispositivos: " + found.joinToString { "${it.name} (${it.path}${if (it.isKeyboard) " teclado" else ""}${if (it.isMouse) " mouse" else ""})" })
                 }
                 synchronized(readers) {
+                    // 先清理已异常退出的 reader，便于自动重连（如蓝牙/2.4G 键盘休眠唤醒后）
+                    val dead = readers.entries.filter { !it.value.alive }.map { it.key }
+                    dead.forEach { readers.remove(it); passScale.remove(it) }
                     found.forEach { dev ->
                         if (dev.path !in readers) {
                             readers[dev.path] = EvdevReader(dev, ::onInput).also {

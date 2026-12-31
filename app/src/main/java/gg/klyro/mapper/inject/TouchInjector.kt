@@ -106,8 +106,10 @@ class TouchInjector private constructor(private val context: Context) {
 
     private fun serverCommand(): String {
         val ai = context.applicationInfo
-        // 服务日志输出到 /data/local/tmp/klyro-server.log，方便排查问题
-        return "CLASSPATH='${ai.sourceDir}' app_process / ${InjectServer::class.java.name} ${ai.uid} '${ai.nativeLibraryDir}' ${installStamp()} '${authToken()}' > $LOG_PATH 2>&1"
+        // 按当前进程架构优先选用 /system/bin/app_process64，确保与 nativeLibraryDir 及 input_event 结构体大小完全匹配
+        val preferred = if (android.os.Process.is64Bit()) "/system/bin/app_process64" else "/system/bin/app_process32"
+        val proc = if (java.io.File(preferred).exists()) preferred else "app_process"
+        return "CLASSPATH='${ai.sourceDir}' $proc / ${InjectServer::class.java.name} ${ai.uid} '${ai.nativeLibraryDir}' ${installStamp()} '${authToken()}' > $LOG_PATH 2>&1"
     }
 
     private fun launchWithRoot(): Boolean {
