@@ -11,6 +11,7 @@ class KlyroApp : Application() {
     override fun onCreate() {
         super.onCreate()
         appContext = applicationContext
+        gg.klyro.mapper.ui.Lang.init(this)
         gg.klyro.mapper.mapping.Hotkeys.load(this)
     }
 

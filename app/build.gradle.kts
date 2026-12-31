@@ -104,14 +104,10 @@ dependencies {
     implementation(libs.compose.material3)
     debugImplementation(libs.compose.ui.tooling)
 
-    // Conexão ADB sem fio (pareamento sem root).
+    // Conexão ADB sem fio (modo alternativo).
     implementation(libs.libadb)
     implementation(libs.sunsecurity)
     implementation(libs.conscrypt)
-
-    // Ativação pelo Shizuku (injeta toques com permissão de shell, sem precisar do servidor via ADB).
-    implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
 
     testImplementation(libs.junit)
 }

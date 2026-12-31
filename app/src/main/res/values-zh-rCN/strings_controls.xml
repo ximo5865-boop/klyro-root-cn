@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 首页 -->
+    <string name="status_not_activated">未激活</string>
+    <string name="status_tap_to_activate">点击使用 Root 一键激活</string>
+    <string name="dev_keyboard">键盘：%1$s</string>
+    <string name="dev_keyboard_none">未识别到键盘</string>
+    <string name="dev_mouse">鼠标：%1$s</string>
+    <string name="dev_mouse_none">未识别到鼠标</string>
+
+    <!-- 激活 -->
+    <string name="act_status_root">已通过 Root 激活</string>
+    <string name="act_status_adb">已通过无线调试激活</string>
+    <string name="act_status_off">未激活</string>
+    <string name="act_test">测试触控</string>
+    <string name="act_test_area">点击右侧按钮测试虚拟触控</string>
+    <string name="act_test_running">正在测试…</string>
+    <string name="act_test_ok">触控注入正常 ✓</string>
+    <string name="act_test_failed">未收到模拟触控</string>
+    <string name="act_root_permission">授予 Root 权限</string>
+    <string name="act_root_note">支持 Magisk / KernelSU / APatch，首次点击将请求授权。</string>
+    <string name="act_root_not_found">未检测到 su，请确认设备已 Root 或已在管理器中授权。</string>
+    <string name="act_root_denied">Root 授权被拒绝，请在 Root 管理器中允许本应用。</string>
+    <string name="act_root_granted">已获得 Root 权限 (uid=0)</string>
+    <string name="act_root_grant">检测 / 授权</string>
+    <string name="act_start_service">启动映射服务</string>
+    <string name="act_start">一键启动</string>
+    <string name="act_wireless_pair">配对无线调试</string>
+    <string name="act_wireless_note">无需 Root 的备选方案（Android 11+）。</string>
+    <string name="act_wireless_open">去配对</string>
+
+    <!-- 编辑器 -->
+    <string name="editor_add">+ 添加</string>
+    <string name="editor_action">动作：%1$s</string>
+    <string name="editor_no_keyboard">未识别到物理键盘：请连接键盘后再绑定按键</string>
+    <string name="type_tap">单点按键</string>
+    <string name="type_repeat">长按连点</string>
+    <string name="type_dpad">方向摇杆</string>
+    <string name="type_aim">视角区域</string>
+    <string name="type_fire">开火键</string>
+    <string name="action_jump">跳跃</string>
+    <string name="action_crouch">下蹲</string>
+    <string name="action_reload">换弹</string>
+    <string name="action_interact">交互</string>
+    <string name="panel_binding">键盘按键或鼠标键</string>
+    <string name="panel_key">当前绑定</string>
+    <string name="panel_aim_key">视角键（锁定/解锁鼠标）</string>
+    <string name="panel_dpad_keys">摇杆四方向按键</string>
+    <string name="dir_up">上</string>
+    <string name="dir_left">左</string>
+    <string name="dir_down">下</string>
+    <string name="dir_right">右</string>
+    <string name="mouse_left">左键</string>
+    <string name="mouse_right">右键</string>
+    <string name="mouse_middle">中键</string>
+    <string name="panel_no_mouse">未识别到鼠标。</string>
+    <string name="panel_clear_binding">清除绑定</string>
+    <string name="panel_listen_hint">点击「设置按键」后按下键盘按键（支持 Ctrl/Shift/Alt 组合）或鼠标按键。</string>
+    <string name="panel_aim_hint">视角区域：锁定鼠标后移动鼠标将在此拖动视角，锁定/解锁请添加「解锁鼠标」控件。</string>
+    <string name="panel_waiting">请按下按键或点击…</string>
+    <string name="panel_action_name">动作：%1$s</string>
+    <string name="panel_size">控件大小 · %1$d dp</string>
+    <string name="panel_position">微调位置（每次 1 dp）</string>
+    <string name="panel_repeat_rate">连点频率 · %1$d 次/秒</string>
+    <string name="panel_aim_sensitivity">视角灵敏度 · %1$s</string>
+    <string name="panel_dpad_reach">摇杆行程 · %1$d%%</string>
+    <string name="panel_duplicate">复制控件</string>
+    <string name="panel_done">完成</string>
+    <string name="panel_shortcuts">快捷键：滚轮调大小 · Ctrl+D 复制 · Ctrl+Del 删除 · 点空白取消选中</string>
+
+    <!-- 方案配置 -->
+    <string name="profile_new">新建方案</string>
+    <string name="profile_new_name">方案 %1$d</string>
+    <string name="profile_copy_name">%1$s（副本）</string>
+    <string name="profile_rename">重命名</string>
+    <string name="profile_duplicate">复制方案</string>
+    <string name="profile_export">导出（复制）</string>
+    <string name="profile_import">导入（粘贴）</string>
+    <string name="profile_delete">删除方案</string>
+    <string name="profile_exported">方案已复制到剪贴板，可粘贴保存或分享</string>
+    <string name="profile_import_invalid">剪贴板中没有有效的 Klyro 方案配置</string>
+    <string name="profile_imported">已导入方案「%1$s」</string>
+
+    <!-- 悬浮窗 -->
+    <string name="overlay_profile">当前方案</string>
+    <string name="overlay_keyboard_ok">键盘已连接</string>
+    <string name="overlay_keyboard_off">未检测到键盘</string>
+    <string name="overlay_mouse_ok">鼠标已连接</string>
+    <string name="overlay_mouse_off">未检测到鼠标</string>
+    <string name="play_mouse_locked_esc">鼠标已锁定</string>
+    <string name="play_keyboard_missing">键盘已断开 · 你的键位方案已保留</string>
+    <string name="play_mouse_missing">鼠标已断开 · 你的键位方案已保留</string>
+    <string name="palette_title">添加映射控件</string>
+    <string name="palette_hint">将控件拖动到游戏对应按钮上，或点击直接放到屏幕中央。</string>
+    <string name="overlay_touch_ok_root">触控与键盘服务就绪（Root）</string>
+    <string name="type_unlock">解锁鼠标</string>
+    <string name="type_layer">图层切换</string>
+    <string name="type_wheel_cycle">滚轮切键</string>
+    <string name="panel_unlock_key">锁定/解锁鼠标快捷键</string>
+    <string name="panel_unlock_hint">游戏中按下此键可锁定或解锁鼠标；解锁时光标会出现在该控件所在位置。</string>
+    <string name="overlay_lock_mouse_nokey">锁定鼠标</string>
+    <string name="overlay_lock_hint_nokey">如需快捷键锁定/解锁鼠标，请在编辑器中添加「解锁鼠标」控件并绑定按键。</string>
+    <string name="panel_define_key">设置按键</string>
+    <string name="panel_cancel_listen">取消监听</string>
+    <string name="panel_aim_key_hint">点击「设置按键」并按下键盘或鼠标键，游戏中可用于锁定/解锁视角。</string>
+</resources>

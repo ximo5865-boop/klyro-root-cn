@@ -498,7 +498,7 @@ fun OverlayEditor(
             onReset = {
                 mapping = repo.defaultPreset(w, h, density)
                 select(null)
-                notice = tr("Default FPS layout restored (press Save to keep it)", "Layout padrão FPS restaurado (aperte Salvar para confirmar)")
+                notice = tr("Default FPS layout restored (press Save to keep it)", "Layout padrão FPS restaurado (aperte Salvar para confirmar)", "已恢复默认键位预设（点击保存后生效）")
             },
             onSave = {
                 repo.saveProfiles(gamePackage, commitToProfile())
@@ -506,10 +506,10 @@ fun OverlayEditor(
             },
         )
 
-        // Dica estilo GG Mouse Pro na parte inferior central da tela
+        // 底部操作提示
         if (selected == null && paletteHidden && !showConfigsDialog) {
             Text(
-                tr("Double-tap the screen to add a button · Double-tap a button for its settings", "Toque duplo na tela para criar um botão · Toque duplo no botão para abrir configurações"),
+                tr("Double-tap the screen to add a button · Double-tap a button for its settings", "Toque duplo na tela para criar um botão · Toque duplo no botão para abrir configurações", "双击屏幕空白处快速新增按键 · 双击任意按键打开详细设置"),
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -643,30 +643,30 @@ fun OverlayEditor(
                     mapping = updated.active.mapping
                     repo.saveProfiles(gamePackage, updated)
                     select(null)
-                    notice = tr("Config '${updated.active.name}' loaded", "Config '${updated.active.name}' carregada")
+                    notice = tr("Config '${updated.active.name}' loaded", "Config '${updated.active.name}' carregada", "已切换至配置「${updated.active.name}」")
                 },
                 onCreateNew = { name, usePreset ->
                     val initial = if (usePreset) repo.defaultPreset(w, h, density) else HudMapping()
-                    val cleanName = name.ifBlank { "Config ${profiles.profiles.size + 1}" }.take(40)
+                    val cleanName = name.ifBlank { tr("Config ${profiles.profiles.size + 1}", "Config ${profiles.profiles.size + 1}", "方案 ${profiles.profiles.size + 1}") }.take(40)
                     val p = Profile(MappingRepository.newId(), cleanName, initial)
                     val updated = commitToProfile().let { it.copy(activeId = p.id, profiles = it.profiles + p) }
                     profiles = updated
                     mapping = p.mapping
                     repo.saveProfiles(gamePackage, updated)
                     select(null)
-                    notice = tr("Config '$cleanName' created and saved", "Config '$cleanName' criada e salva")
+                    notice = tr("Config '$cleanName' created and saved", "Config '$cleanName' criada e salva", "已创建并保存配置「$cleanName」")
                 },
                 onDuplicate = {
                     val base = commitToProfile()
                     val p = base.active.copy(
                         id = MappingRepository.newId(),
-                        name = "${base.active.name} (cópia)".take(40),
+                        name = tr("${base.active.name} (copy)", "${base.active.name} (cópia)", "${base.active.name}（副本）").take(40),
                     )
                     val updated = base.copy(activeId = p.id, profiles = base.profiles + p)
                     profiles = updated
                     mapping = p.mapping
                     repo.saveProfiles(gamePackage, updated)
-                    notice = tr("Config '${p.name}' duplicated", "Config '${p.name}' duplicada")
+                    notice = tr("Config '${p.name}' duplicated", "Config '${p.name}' duplicada", "已复制配置「${p.name}」")
                 },
                 onRename = { newName ->
                     val clean = newName.trim().take(40)
@@ -676,7 +676,7 @@ fun OverlayEditor(
                         }
                         profiles = updated
                         repo.saveProfiles(gamePackage, updated)
-                        notice = tr("Renamed to '$clean'", "Renomeado para '$clean'")
+                        notice = tr("Renamed to '$clean'", "Renomeado para '$clean'", "已重命名为「$clean」")
                     }
                 },
                 onDelete = { id ->
@@ -689,7 +689,7 @@ fun OverlayEditor(
                         mapping = updated.active.mapping
                         repo.saveProfiles(gamePackage, updated)
                         select(null)
-                        notice = tr("Config removed", "Config removida")
+                        notice = tr("Config removed", "Config removida", "已删除该配置")
                     }
                 },
                 onExportClipboard = {
@@ -697,18 +697,18 @@ fun OverlayEditor(
                     val code = repo.export(currentProfile, gamePackage)
                     context.getSystemService(ClipboardManager::class.java)
                         .setPrimaryClip(ClipData.newPlainText("Klyro Config", code))
-                    notice = tr(".krylogg code for '${currentProfile.name}' copied!", "Código .krylogg de '${currentProfile.name}' copiado!")
+                    notice = tr(".krylogg code for '${currentProfile.name}' copied!", "Código .krylogg de '${currentProfile.name}' copiado!", "已复制「${currentProfile.name}」的 .krylogg 配置代码！")
                 },
                 onShareConfig = {
                     val currentProfile = commitToProfile().active.copy(mapping = mapping)
                     runCatching {
                         repo.shareConfigFile(context, currentProfile, gamePackage)
-                        notice = tr("Sharing ${currentProfile.name}.krylogg...", "Compartilhando arquivo ${currentProfile.name}.klyro...")
+                        notice = tr("Sharing ${currentProfile.name}.krylogg...", "Compartilhando arquivo ${currentProfile.name}.klyro...", "正在分享 ${currentProfile.name}.krylogg…")
                     }.onFailure {
                         val code = repo.export(currentProfile, gamePackage)
                         context.getSystemService(ClipboardManager::class.java)
                             .setPrimaryClip(ClipData.newPlainText("Klyro Config", code))
-                        notice = tr(".krylogg code copied to share!", "Código .krylogg copiado para compartilhar!")
+                        notice = tr(".krylogg code copied to share!", "Código .krylogg copiado para compartilhar!", "已复制配置代码到剪贴板，可直接分享！")
                     }
                 },
                 onSaveFile = {
@@ -718,9 +718,9 @@ fun OverlayEditor(
                         val code = repo.export(currentProfile, gamePackage)
                         context.getSystemService(ClipboardManager::class.java)
                             .setPrimaryClip(ClipData.newPlainText("Klyro Config", code))
-                        notice = tr("File saved: ${file.name} (code copied too)", "Arquivo salvo: ${file.name} (e código copiado)")
+                        notice = tr("File saved: ${file.name} (code copied too)", "Arquivo salvo: ${file.name} (e código copiado)", "已保存文件 ${file.name}（代码同步已复制）")
                     }.onFailure {
-                        notice = tr("Could not save the file: ${it.message}", "Erro ao salvar arquivo: ${it.message}")
+                        notice = tr("Could not save the file: ${it.message}", "Erro ao salvar arquivo: ${it.message}", "保存文件失败：${it.message}")
                     }
                 },
                 onImportText = { rawText ->
@@ -730,14 +730,14 @@ fun OverlayEditor(
                     }
                     val p = repo.import(text)
                     if (p == null) {
-                        notice = tr("Rejected: this is not a Klyro config", "Arquivo/código recusado: isso não é uma config do Klyro")
+                        notice = tr("Rejected: this is not a Klyro config", "Arquivo/código recusado: isso não é uma config do Klyro", "导入失败：这不是有效的 Klyro 配置")
                         false
                     } else {
                         val updated = commitToProfile().let { it.copy(activeId = p.id, profiles = it.profiles + p) }
                         profiles = updated
                         mapping = p.mapping
                         repo.saveProfiles(gamePackage, updated)
-                        notice = tr("Config '${p.name}' (.krylogg) imported!", "Config '${p.name}' (.krylogg) importada com sucesso!")
+                        notice = tr("Config '${p.name}' (.krylogg) imported!", "Config '${p.name}' (.krylogg) importada com sucesso!", "已成功导入配置「${p.name}」（.krylogg）！")
                         true
                     }
                 },
@@ -823,24 +823,24 @@ private fun GgTopToolbar(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ToolbarAction(icon = R.drawable.arrow_back_24px, label = "Exit", onClick = onExit)
-            ToolbarAction(icon = R.drawable.gi_unlock, label = "Unfocus", onClick = onUnfocus)
+            ToolbarAction(icon = R.drawable.arrow_back_24px, label = tr("Exit", "Sair", "退出"), onClick = onExit)
+            ToolbarAction(icon = R.drawable.gi_unlock, label = tr("Unfocus", "Desfocar", "取消选中"), onClick = onUnfocus)
             ToolbarAction(
                 icon = R.drawable.add_24px,
-                label = "Add",
+                label = tr("Add", "Adicionar", "添加"),
                 highlighted = addActive,
                 onClick = onAdd,
             )
             ToolbarAction(
                 icon = R.drawable.settings_24px,
-                label = "Configs ($profileName)",
+                label = tr("Configs ($profileName)", "Configs ($profileName)", "方案管理 ($profileName)"),
                 highlighted = false,
                 onClick = onConfigs,
             )
-            ToolbarAction(icon = R.drawable.gi_reload, label = "Reset", onClick = onReset)
+            ToolbarAction(icon = R.drawable.gi_reload, label = tr("Reset", "Resetar", "重置"), onClick = onReset)
             ToolbarAction(
                 icon = R.drawable.check_circle_24px,
-                label = "Save",
+                label = tr("Save", "Salvar", "保存"),
                 highlighted = true,
                 onClick = onSave,
             )
@@ -921,30 +921,34 @@ private fun ConfigManagerModal(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Cabeçalho
+                // 标题栏
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Column {
                         Text(
-                            tr("Configs", "Gerenciador de Configs & Perfis"),
+                            tr("Configs", "Gerenciador de Configs & Perfis", "键位方案管理"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                         )
                         Text(
-                            "Crie, troque, exporte, compartilhe ou importe configurações completas",
+                            tr(
+                                "Create, switch, export, share or import complete layouts",
+                                "Crie, troque, exporte, compartilhe ou importe configurações completas",
+                                "支持新建、切换、导出、分享或导入完整键位方案",
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(painterResource(R.drawable.close_24px), contentDescription = tr("Close", "Fechar"), tint = Color.White)
+                        Icon(painterResource(R.drawable.close_24px), contentDescription = tr("Close", "Fechar", "关闭"), tint = Color.White)
                     }
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
-                // 1. Lista de Configs salvas
-                Text(tr("Saved configs (${profiles.profiles.size})", "Suas Configs salvas (${profiles.profiles.size})"), style = MaterialTheme.typography.labelLarge, color = Color.White)
+                // 1. 已保存方案列表
+                Text(tr("Saved configs (${profiles.profiles.size})", "Suas Configs salvas (${profiles.profiles.size})", "已保存的方案（${profiles.profiles.size}）"), style = MaterialTheme.typography.labelLarge, color = Color.White)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -967,12 +971,12 @@ private fun ConfigManagerModal(
                             ) {
                                 Column {
                                     Text(p.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
-                                    Text(tr("${p.mapping.components.size} buttons", "${p.mapping.components.size} botões"), style = MaterialTheme.typography.labelSmall)
+                                    Text(tr("${p.mapping.components.size} buttons", "${p.mapping.components.size} botões", "${p.mapping.components.size} 个按键"), style = MaterialTheme.typography.labelSmall)
                                 }
                                 if (profiles.profiles.size > 1) {
                                     Icon(
                                         painterResource(R.drawable.trash_24px),
-                                        contentDescription = tr("Delete", "Excluir"),
+                                        contentDescription = tr("Delete", "Excluir", "删除"),
                                         tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier
                                             .size(16.dp)
@@ -984,7 +988,7 @@ private fun ConfigManagerModal(
                     }
                 }
 
-                // 2. Ações da Config Ativa (Renomear, Duplicar, Exportar, Compartilhar, Salvar Arquivo)
+                // 2. 当前方案操作
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
@@ -992,31 +996,31 @@ private fun ConfigManagerModal(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("Active config: ${profiles.active.name}", "Config ativa: ${profiles.active.name}"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(tr("Active config: ${profiles.active.name}", "Config ativa: ${profiles.active.name}", "当前方案：${profiles.active.name}"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = renameText,
                                 onValueChange = { renameText = it.take(40) },
-                                label = { Text(tr("Config name", "Nome da config")) },
+                                label = { Text(tr("Config name", "Nome da config", "方案名称")) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                             )
                             FilledTonalButton(onClick = { onRename(renameText) }, shape = RoundedCornerShape(12.dp)) {
-                                Text(tr("Rename", "Renomear"))
+                                Text(tr("Rename", "Renomear", "重命名"))
                             }
                             OutlinedButton(onClick = onDuplicate, shape = RoundedCornerShape(12.dp)) {
-                                Text(tr("Duplicate", "Duplicar"))
+                                Text(tr("Duplicate", "Duplicar", "复制"))
                             }
                         }
 
-                        // Botões de Exportar / Enviar / Compartilhar / Salvar
+                        // 导出/分享/保存
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = onExportClipboard,
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
                             ) {
-                                Text(tr("Copy code", "Copiar Código"), fontWeight = FontWeight.Bold)
+                                Text(tr("Copy code", "Copiar Código", "复制代码"), fontWeight = FontWeight.Bold)
                             }
                             FilledTonalButton(
                                 onClick = onShareConfig,
@@ -1025,18 +1029,18 @@ private fun ConfigManagerModal(
                             ) {
                                 Icon(painterResource(R.drawable.open_in_new_24px), null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(tr("Send .krylogg", "Enviar .krylogg"), fontWeight = FontWeight.Bold)
+                                Text(tr("Send .krylogg", "Enviar .krylogg", "分享文件"), fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(
                                 onClick = onSaveFile,
                                 shape = RoundedCornerShape(12.dp),
                             ) {
-                                Text(tr("Save .krylogg", "Salvar .krylogg"))
+                                Text(tr("Save .krylogg", "Salvar .krylogg", "保存文件"))
                             }
                         }
 
                         TextButton(onClick = { showExportPreview = !showExportPreview }) {
-                            Text(if (showExportPreview) tr("Hide .krylogg code ▲", "Ocultar código .krylogg ▲") else tr("Show .krylogg code ▼", "Ver código .krylogg ▼"))
+                            Text(if (showExportPreview) tr("Hide .krylogg code ▲", "Ocultar código .krylogg ▲", "收起配置代码 ▲") else tr("Show .krylogg code ▼", "Ver código .krylogg ▼", "查看配置代码 ▼"))
                         }
                         if (showExportPreview) {
                             OutlinedTextField(
@@ -1050,7 +1054,7 @@ private fun ConfigManagerModal(
                     }
                 }
 
-                // 3. Criar Nova Config
+                // 3. 新建方案
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
@@ -1058,19 +1062,19 @@ private fun ConfigManagerModal(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("New config", "Criar Nova Config"), style = MaterialTheme.typography.labelLarge, color = Color.White)
+                        Text(tr("New config", "Criar Nova Config", "新建方案"), style = MaterialTheme.typography.labelLarge, color = Color.White)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = newConfigName,
                                 onValueChange = { newConfigName = it.take(40) },
-                                placeholder = { Text(tr("e.g. Free Fire HUD, Critical Ops...", "Ex.: Free Fire HUD, Critical Ops...")) },
+                                placeholder = { Text(tr("e.g. Naruto, FPS...", "Ex.: Free Fire HUD, Critical Ops...", "例如：火影忍者、通用格斗…")) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                             )
                             FilterChip(
                                 selected = useFpsPreset,
                                 onClick = { useFpsPreset = !useFpsPreset },
-                                label = { Text(if (useFpsPreset) tr("Full FPS preset", "Preset FPS Completo") else tr("Blank", "Em branco")) },
+                                label = { Text(if (useFpsPreset) tr("Full FPS preset", "Preset FPS Completo", "带默认预设") else tr("Blank", "Em branco", "空白方案")) },
                             )
                             Button(
                                 onClick = {
@@ -1081,13 +1085,13 @@ private fun ConfigManagerModal(
                             ) {
                                 Icon(painterResource(R.drawable.add_24px), null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text(tr("Create", "Criar"))
+                                Text(tr("Create", "Criar", "创建"))
                             }
                         }
                     }
                 }
 
-                // 4. Importar Config (Colar código JSON)
+                // 4. 导入方案
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
@@ -1095,12 +1099,12 @@ private fun ConfigManagerModal(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("Import a config", "Importar Config recebida"), style = MaterialTheme.typography.labelLarge, color = Color.White)
+                        Text(tr("Import a config", "Importar Config recebida", "导入配置代码"), style = MaterialTheme.typography.labelLarge, color = Color.White)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = importCode,
                                 onValueChange = { importCode = it },
-                                placeholder = { Text(tr("Paste the code here or import from the clipboard", "Cole o código JSON aqui ou clique em Importar da Área de Transferência")) },
+                                placeholder = { Text(tr("Paste the code here or import from the clipboard", "Cole o código JSON aqui ou clique em Importar da Área de Transferência", "粘贴配置代码，或留空直接从剪贴板导入")) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                             )
@@ -1110,7 +1114,7 @@ private fun ConfigManagerModal(
                                 },
                                 shape = RoundedCornerShape(12.dp),
                             ) {
-                                Text(tr("Import", "Importar"))
+                                Text(tr("Import", "Importar", "导入"))
                             }
                         }
                     }
@@ -1148,7 +1152,7 @@ private fun Palette(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    tr("Double-tap the screen or drag from here", "Toque duplo na tela ou arraste daqui"),
+                    tr("Double-tap the screen or drag from here", "Toque duplo na tela ou arraste daqui", "双击空白处或从下方拖入控件"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -1170,7 +1174,7 @@ private fun Palette(
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
             ) {
-                Text(tr("FPS preset", "Preset FPS"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(tr("FPS preset", "Preset FPS", "加载默认预设"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onClearAll,
@@ -1178,7 +1182,7 @@ private fun Palette(
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
             ) {
-                Text(tr("Clear", "Limpar tela"), style = MaterialTheme.typography.labelMedium)
+                Text(tr("Clear", "Limpar tela", "清空全部"), style = MaterialTheme.typography.labelMedium)
             }
         }
 
@@ -1285,7 +1289,8 @@ private fun ControlPanel(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    if (listening) tr("Waiting for a key…", "Aguardando tecla no teclado…") else tr("Press a key or pick one below", "Aperte uma tecla ou escolha abaixo"),
+                    if (listening) tr("Waiting for a key…", "Aguardando tecla no teclado…", "请按下键盘按键…")
+                    else tr("Press a key or pick one below", "Aperte uma tecla ou escolha abaixo", "请按键或在下方选择快捷键"),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (listening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1318,15 +1323,15 @@ private fun ControlPanel(
                 }
             }
         } else if (c.type == MappingType.WheelCycle) {
-            PanelLabel(tr("Buttons in the cycle", "Botões do ciclo"), null)
+            PanelLabel(tr("Buttons in the cycle", "Botões do ciclo", "滚轮循环按键列表"), null)
             Text(
-                tr("Tap the buttons in order. Wheel forward goes to the next, back goes to the previous.", "Toque nos botões na ordem. Rodinha pra frente vai pro próximo, pra trás volta um."),
+                tr("Tap the buttons in order. Wheel forward goes to the next, back goes to the previous.", "Toque nos botões na ordem. Rodinha pra frente vai pro próximo, pra trás volta um.", "按顺序点选下方按键：向上滚动切下一个，向下滚动切上一个。"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val options = all.filter { it.id != c.id && it.type in setOf(MappingType.Button, MappingType.FireButton, MappingType.RepeatTap) }
             if (options.isEmpty()) {
-                Text(tr("Add some tap buttons first.", "Adicione botões de toque primeiro."), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                Text(tr("Add some tap buttons first.", "Adicione botões de toque primeiro.", "请先在屏幕上添加至少一个单点按键。"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 options.forEach { o ->
@@ -1357,7 +1362,11 @@ private fun ControlPanel(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    tr("View control (360° aim): place it on a free part of the camera area (right side). While the mouse is locked (Ctrl), moving the mouse turns the camera from this point.", "Controle View (Mira 360°): coloque na área livre da câmera (lado direito da tela). Quando o mouse estiver travado (Ctrl), mexer o mouse gira a visão do jogo a partir deste ponto."),
+                    tr(
+                        "View control (360° aim): place it on a free part of the camera area (right side). While the mouse is locked (Ctrl), moving the mouse turns the camera from this point.",
+                        "Controle View (Mira 360°): coloque na área livre da câmera (lado direito da tela). Quando o mouse estiver travado (Ctrl), mexer o mouse gira a visão do jogo a partir deste ponto.",
+                        "视角区域（360° 瞄准）：请放在屏幕右侧视角空白区。锁定鼠标（默认 Ctrl）后，移动鼠标将从此点滑动旋转视角。",
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White,
                     modifier = Modifier.padding(10.dp),
@@ -1382,7 +1391,7 @@ private fun ControlPanel(
             )
 
             Text(
-                tr("Quick keys", "Teclas rápidas (1 toque)"),
+                tr("Quick keys", "Teclas rápidas (1 toque)", "常用快捷键（一键绑定）"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -1415,9 +1424,9 @@ private fun ControlPanel(
                 }
             }
 
-            // Botões do mouse (para MouseUnlock, não permite Mouse-L para não travar os tiros)
+            // 鼠标按键绑定
             Text(
-                tr("Mouse buttons", "Botões do mouse"),
+                tr("Mouse buttons", "Botões do mouse", "鼠标按键"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1479,24 +1488,24 @@ private fun ControlPanel(
                 KlyroSlider(value = c.intervalMs.toFloat(), range = 40f..600f, onChange = { onInterval(it.toInt()) })
             }
             MappingType.Aim -> {
-                PanelLabel(tr("Horizontal speed (X)", "Velocidade horizontal (X)"), "%.2f".format(c.sensitivity))
+                PanelLabel(tr("Horizontal speed (X)", "Velocidade horizontal (X)", "水平灵敏度 (X)"), "%.2f".format(c.sensitivity))
                 KlyroSlider(value = c.sensitivity, range = 0.2f..4f, onChange = onSensitivity)
-                PanelLabel(tr("Vertical speed (Y)", "Velocidade vertical (Y)"), "%.2f".format(c.sensitivityY))
+                PanelLabel(tr("Vertical speed (Y)", "Velocidade vertical (Y)", "垂直灵敏度 (Y)"), "%.2f".format(c.sensitivityY))
                 KlyroSlider(value = c.sensitivityY, range = 0.2f..4f, onChange = { v -> onUpdate { it.copy(sensitivityY = v) } })
                 PanelSwitch(
-                    tr("Release when the mouse stops", "Soltar quando o mouse parar"),
-                    tr("Lifts the finger after 160 ms without movement", "Tira o dedo após 160 ms sem movimento"),
+                    tr("Release when the mouse stops", "Soltar quando o mouse parar", "鼠标停止移动时自动抬手"),
+                    tr("Lifts the finger after 160 ms without movement", "Tira o dedo após 160 ms sem movimento", "无移动超过 160 ms 后自动松开触控点"),
                     c.releaseIdle,
                 ) { on -> onUpdate { it.copy(releaseIdle = on) } }
             }
             MappingType.FireButton -> {
                 PanelSwitch(
-                    tr("Tap continuously while pressed", "Tocar sem parar enquanto segura"),
+                    tr("Tap continuously while pressed", "Tocar sem parar enquanto segura", "按住时连续点击"),
                     null,
                     c.rapidFire,
                 ) { on -> onUpdate { it.copy(rapidFire = on) } }
                 if (c.rapidFire) {
-                    PanelLabel(tr("Interval", "Intervalo"), "${c.intervalMs} ms")
+                    PanelLabel(tr("Interval", "Intervalo", "连点间隔"), "${c.intervalMs} ms")
                     KlyroSlider(value = c.intervalMs.toFloat(), range = 40f..400f, onChange = { onInterval(it.toInt()) })
                 }
             }
@@ -1512,36 +1521,36 @@ private fun ControlPanel(
         }
 
         if (c.type in setOf(MappingType.Button, MappingType.FireButton, MappingType.RepeatTap)) {
-            PanelLabel(tr("Trigger", "Disparo"), null)
+            PanelLabel(tr("Trigger", "Disparo", "触发模式"), null)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 listOf(
-                    Trigger.Press to tr("Hold", "Segurar"),
-                    Trigger.Tap to tr("Tap", "Toque"),
-                    Trigger.Hold to tr("Long", "Longo"),
-                    Trigger.DoubleTap to tr("Double", "Duplo"),
+                    Trigger.Press to tr("Hold", "Segurar", "按住"),
+                    Trigger.Tap to tr("Tap", "Toque", "短按"),
+                    Trigger.Hold to tr("Long", "Longo", "长按"),
+                    Trigger.DoubleTap to tr("Double", "Duplo", "双击"),
                 ).forEach { (t, name) ->
                     PanelChip(name, c.trigger == t, Modifier.weight(1f)) { onUpdate { it.copy(trigger = t) } }
                 }
             }
             if (c.trigger == Trigger.Tap || c.trigger == Trigger.Hold) {
-                PanelLabel(tr("Hold time", "Tempo de segurar"), "${c.holdMs} ms")
+                PanelLabel(tr("Hold time", "Tempo de segurar", "长按判定时长"), "${c.holdMs} ms")
                 KlyroSlider(value = c.holdMs.toFloat(), range = 150f..1000f, onChange = { v -> onUpdate { it.copy(holdMs = v.toInt()) } })
             }
         }
         if (c.type == MappingType.LayerSwitch) {
-            PanelLabel(tr("Turns on layer", "Liga a camada"), null)
+            PanelLabel(tr("Turns on layer", "Liga a camada", "切换至目标图层"), null)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                 (1..3).forEach { l -> PanelChip("L$l", c.targetLayer == l, Modifier.weight(1f)) { onUpdate { it.copy(targetLayer = l) } } }
             }
         } else {
-            PanelLabel(tr("Layer", "Camada"), null)
+            PanelLabel(tr("Layer", "Camada", "所属图层"), null)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                PanelChip(tr("Always", "Sempre"), c.layer == 0, Modifier.weight(1.4f)) { onUpdate { it.copy(layer = 0) } }
+                PanelChip(tr("Always", "Sempre", "常驻"), c.layer == 0, Modifier.weight(1.4f)) { onUpdate { it.copy(layer = 0) } }
                 (1..3).forEach { l -> PanelChip("L$l", c.layer == l, Modifier.weight(1f)) { onUpdate { it.copy(layer = l) } } }
             }
         }
 
-        PanelLabel(tr("Color", "Cor"), null)
+        PanelLabel(tr("Color", "Cor", "控件颜色"), null)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             BUTTON_COLORS.forEach { argb ->
                 val sel = c.color == argb
@@ -1617,7 +1626,7 @@ private fun BindingRow(title: String, binding: InputBinding, listening: Boolean,
                 shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             ) {
-                Text(if (listening) tr("Listening…", "Ouvindo…") else stringResource(R.string.panel_define_key), fontWeight = FontWeight.Bold)
+                Text(if (listening) tr("Listening…", "Ouvindo…", "请按键…") else stringResource(R.string.panel_define_key), fontWeight = FontWeight.Bold)
             }
         }
     }

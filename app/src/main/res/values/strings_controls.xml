@@ -2,14 +2,14 @@
 <resources>
     <!-- home -->
     <string name="status_not_activated">Not activated</string>
-    <string name="status_tap_to_activate">Tap to activate with Shizuku</string>
+    <string name="status_tap_to_activate">Tap to activate with Root</string>
     <string name="dev_keyboard">Keyboard: %1$s</string>
     <string name="dev_keyboard_none">No keyboard recognized</string>
     <string name="dev_mouse">Mouse: %1$s</string>
     <string name="dev_mouse_none">No mouse recognized</string>
 
     <!-- activation -->
-    <string name="act_status_shizuku">Active via Shizuku</string>
+    <string name="act_status_root">Active via Root</string>
     <string name="act_status_adb">Active via Wireless debugging</string>
     <string name="act_status_off">Not active</string>
     <string name="act_test">Test</string>
@@ -17,17 +17,16 @@
     <string name="act_test_running">Testing…</string>
     <string name="act_test_ok">Touch received</string>
     <string name="act_test_failed">The touch did not arrive</string>
-    <string name="act_shizuku_installed">Install Shizuku</string>
-    <string name="act_shizuku_get">Download</string>
-    <string name="act_shizuku_running">Start Shizuku</string>
-    <string name="act_shizuku_running_note">Via Wireless debugging or root.</string>
-    <string name="act_shizuku_open">Open</string>
-    <string name="act_shizuku_permission">Allow Klyro</string>
-    <string name="act_shizuku_authorize">Allow</string>
+    <string name="act_root_permission">Grant Root access</string>
+    <string name="act_root_note">Works with Magisk, KernelSU, and APatch.</string>
+    <string name="act_root_not_found">su binary not found. Make sure the device is rooted and granted.</string>
+    <string name="act_root_denied">Root permission denied. Allow Klyro in your root manager.</string>
+    <string name="act_root_granted">Root access granted (uid=0)</string>
+    <string name="act_root_grant">Check / Grant</string>
     <string name="act_start_service">Start the service</string>
     <string name="act_start">Start</string>
     <string name="act_wireless_pair">Pair with Klyro</string>
-    <string name="act_wireless_note">For those not using Shizuku (Android 11+).</string>
+    <string name="act_wireless_note">Alternative without Root (Android 11+).</string>
     <string name="act_wireless_open">Pair</string>
 
     <!-- editor -->
@@ -93,7 +92,7 @@
     <string name="play_mouse_missing">Mouse disconnected · your profile is kept</string>
     <string name="palette_title">Add controls</string>
     <string name="palette_hint">Drag a control onto the game, where it should tap. Tap it to put it in the middle.</string>
-    <string name="overlay_touch_ok_shizuku">Touches and keyboard ready (Shizuku)</string>
+    <string name="overlay_touch_ok_root">Touches and keyboard ready (Root)</string>
     <string name="type_unlock">Unlock mouse</string>
     <string name="type_layer">Layer switch</string>
     <string name="type_wheel_cycle">Wheel cycle</string>

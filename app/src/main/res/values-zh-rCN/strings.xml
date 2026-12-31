@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Klyro</string>
+    <string name="import_config">导入 Klyro 配置</string>
+    <string name="lock_no_mouse">当前设备未向应用传递鼠标移动事件（常见于模拟器）。锁定鼠标瞄准需在手机或平板连接 USB/蓝牙鼠标使用。</string>
+    <string name="perm_title">系统权限</string>
+    <string name="lang_title">界面语言</string>
+    <string name="perm_background">允许后台运行</string>
+    <string name="perm_background_note">关闭电池优化后，游玩过程中系统不会在后台暂停或清理 Klyro。</string>
+    <string name="perm_allow">去允许</string>
+
+    <!-- 通用 -->
+    <string name="add">添加</string>
+    <string name="back">返回</string>
+    <string name="close">关闭</string>
+    <string name="remove">移除</string>
+    <string name="play">启动</string>
+    <string name="step_n">步骤 %1$d</string>
+
+    <!-- 状态 -->
+    <string name="status_connected">Klyro 已连接</string>
+    <string name="status_connecting">正在连接…</string>
+    <string name="status_disconnected">Klyro 未连接</string>
+    <string name="status_pairing_required">需要配对</string>
+    <string name="status_summary">Root 汉化版 · 点击激活服务</string>
+    <string name="activated">Klyro 已激活</string>
+
+    <!-- 首页 -->
+    <string name="devices_title">已连接外设</string>
+    <string name="devices_empty">未检测到键盘或鼠标</string>
+    <string name="editor_title">键位编辑器</string>
+    <string name="editor_summary">打开游戏后点击左侧悬浮按钮，选择「编辑键位」即可拖拽调整。</string>
+    <string name="my_games">我的游戏</string>
+    <string name="no_games">还没有添加游戏，点击右上角「添加」选择游戏。</string>
+    <string name="add_game">添加游戏</string>
+    <string name="search_apps">搜索应用名称或包名</string>
+    <string name="remove_game_title">移除游戏</string>
+    <string name="remove_game_message">确定要将 %1$s 从列表中移除吗？</string>
+
+    <!-- 激活与设置 -->
+    <string name="activation_title">设置与激活</string>
+    <string name="activation_summary">使用 Root 权限（推荐）或无线调试激活 Klyro</string>
+    <string name="method_root">Root 直连</string>
+    <string name="method_wireless">无线调试</string>
+
+    <!-- 无线调试配对 -->
+    <string name="pairing_title">无线调试配对</string>
+    <string name="pairing_notifications_required">请先允许通知权限，配对码将通过通知栏输入。</string>
+    <string name="pairing_allow_notifications">允许通知</string>
+    <string name="pairing_notifications_ok">Klyro 会弹出通知协助你完成配对与激活。</string>
+    <string name="pairing_step1">打开「无线调试」</string>
+    <string name="pairing_step1_note">进入开发者选项 → 无线调试 → 点击「使用配对码配对设备」。</string>
+    <string name="pairing_open_developer">打开设置</string>
+    <string name="pairing_step2">在通知栏中输入 6 位配对码</string>
+    <string name="pairing_step3">激活 Klyro</string>
+    <string name="pairing_step3_note">若连接失败，请重新开关无线调试后再配对一次。</string>
+    <string name="pairing_activate">激活</string>
+    <string name="pairing_code_label">配对码</string>
+    <string name="pairing_enter_code">输入配对码</string>
+    <string name="pairing_service_found">已发现无线配对服务</string>
+    <string name="pairing_done">设备配对成功</string>
+    <string name="pairing_failed">设备配对失败</string>
+    <string name="channel_pairing">无线调试配对</string>
+    <string name="channel_pairing_status">配对状态通知</string>
+
+    <!-- 编辑器 -->
+    <string name="editor_add_button">+ 按键</string>
+    <string name="editor_add_fire">+ 开火</string>
+    <string name="editor_empty">添加控件并拖动到游戏按钮上方即可映射。</string>
+
+    <!-- 悬浮窗 -->
+    <string name="channel_overlay">悬浮窗服务</string>
+    <string name="overlay_running">Klyro 映射服务运行中</string>
+    <string name="overlay_running_summary">在游戏中点击悬浮图标即可打开控制面板。</string>
+    <string name="overlay_stop">关闭悬浮窗</string>
+    <string name="overlay_no_game">未选择游戏</string>
+    <string name="overlay_edit_buttons">编辑游戏键位</string>
+    <string name="overlay_show_buttons">显示键位提示</string>
+    <plurals name="overlay_button_count">
+        <item quantity="other">已映射 %1$d 个按键</item>
+    </plurals>
+    <string name="editor_add_repeat">+ 连点</string>
+    <string name="editor_add_dpad">+ 摇杆</string>
+    <string name="editor_add_aim">+ 视角</string>
+    <string name="editor_slower">更慢</string>
+    <string name="editor_faster">更快</string>
+    <string name="editor_taps_per_second">%1$d 次/秒</string>
+    <string name="editor_dpad_hint">虚拟摇杆：默认使用 W A S D 移动，请拖动并对齐游戏摇杆。</string>
+    <string name="editor_aim_hint">视角区域：锁定鼠标后移动鼠标将在此区域拖动视角，请放在屏幕空白处。</string>
+    <string name="editor_fire_hint">开火按键：锁定鼠标后按左键会点击此处。</string>
+    <string name="overlay_controls_title">游戏映射控制</string>
+    <string name="overlay_controls_on">启用键位映射</string>
+    <string name="overlay_controls_on_hint">关闭后可在游戏聊天框正常打字</string>
+    <string name="overlay_opacity">键位透明度 · %1$d%%</string>
+    <string name="overlay_sensitivity">鼠标灵敏度 · %1$s</string>
+    <string name="overlay_lock_mouse">锁定鼠标（%1$s）</string>
+    <string name="overlay_lock_hint">按 %1$s 锁定或解锁鼠标，可在编辑器中修改「解锁鼠标」控件的快捷键。</string>
+    <string name="overlay_adb_ok">ADB 已连接</string>
+    <string name="overlay_adb_off">ADB 未连接，请在主应用中激活</string>
+    <string name="overlay_touch_ok">触控注入就绪</string>
+    <string name="overlay_touch_off">触控服务未启动</string>
+    <string name="overlay_touch_start">启动服务</string>
+    <string name="play_mouse_locked">鼠标已锁定 · 按 %1$s 解锁</string>
+    <string name="editor_save">保存</string>
+    <string name="editor_cancel">取消</string>
+    <string name="editor_hint">将按钮拖到游戏技能上方，点击按钮即可绑定键盘按键。</string>
+    <string name="editor_press_key">请按下键盘上要绑定的按键。</string>
+</resources>

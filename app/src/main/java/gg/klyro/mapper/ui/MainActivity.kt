@@ -96,7 +96,7 @@ class MainActivity : ComponentActivity() {
             val repo = MappingRepository(this)
             val result = repo.importWithGame(rawText)
             if (result == null) {
-                val msg = tr("File rejected: this is not a Klyro config.", "Arquivo recusado: isso não é uma config do Klyro.")
+                val msg = tr("File rejected: this is not a Klyro config.", "Arquivo recusado: isso não é uma config do Klyro.", "文件无效：这不是 Klyro 配置文件。")
                 importedNotice.value = msg
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                 return
@@ -118,11 +118,19 @@ class MainActivity : ComponentActivity() {
                 val updated = gp.copy(activeId = profile.id, profiles = gp.profiles + profile)
                 repo.saveProfiles(pkg, updated)
             }
-            val msg = tr("Config '${profile.name}.krylogg' (${profile.mapping.components.size} controls) imported and activated!", "Config '${profile.name}.krylogg' (${profile.mapping.components.size} controles) importada e ativada!")
+            val msg = tr(
+                "Config '${profile.name}.krylogg' (${profile.mapping.components.size} controls) imported and activated!",
+                "Config '${profile.name}.krylogg' (${profile.mapping.components.size} controles) importada e ativada!",
+                "已导入并启用配置「${profile.name}.krylogg」（共 ${profile.mapping.components.size} 个控件）！",
+            )
             importedNotice.value = msg
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         }.onFailure {
-            val msg = tr("Could not open the .krylogg file: ${it.message}", "Não foi possível abrir o arquivo .krylogg: ${it.message}")
+            val msg = tr(
+                "Could not open the .krylogg file: ${it.message}",
+                "Não foi possível abrir o arquivo .krylogg: ${it.message}",
+                "无法打开 .krylogg 文件：${it.message}",
+            )
             importedNotice.value = msg
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         }

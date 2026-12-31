@@ -1,21 +1,21 @@
 package gg.klyro.mapper.ui.screens
 
-import androidx.compose.foundation.clickable
-import gg.klyro.mapper.ui.tr
-import gg.klyro.mapper.mapping.Hotkeys
-import android.view.KeyEvent
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings as AndroidSettings
+import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,9 +59,11 @@ import gg.klyro.mapper.adb.AdbStatus
 import gg.klyro.mapper.data.ActivationMethod
 import gg.klyro.mapper.data.Settings
 import gg.klyro.mapper.inject.Backend
-import gg.klyro.mapper.inject.ShizukuGate
-import gg.klyro.mapper.inject.ShizukuState
+import gg.klyro.mapper.inject.RootGate
+import gg.klyro.mapper.inject.RootState
 import gg.klyro.mapper.inject.TouchInjector
+import gg.klyro.mapper.mapping.Hotkeys
+import gg.klyro.mapper.ui.Lang
 import gg.klyro.mapper.ui.components.KlyroButton
 import gg.klyro.mapper.ui.components.KlyroCard
 import gg.klyro.mapper.ui.components.KlyroDivider
@@ -68,13 +71,15 @@ import gg.klyro.mapper.ui.components.KlyroSegmented
 import gg.klyro.mapper.ui.components.KlyroStep
 import gg.klyro.mapper.ui.components.KlyroTopBar
 import gg.klyro.mapper.ui.theme.KlyroColors
-import gg.klyro.mapper.ui.Lang
+import gg.klyro.mapper.ui.tr
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class TestResult { Idle, Running, Ok, Failed }
 
-/** O Android não está "otimizando" (pausando) o Klyro em segundo plano. */
+/** 检查系统是否已对本应用关闭电池优化（允许后台常驻）。 */
 private fun ignoringBattery(context: Context): Boolean =
     context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
 
@@ -85,6 +90,7 @@ private fun askIgnoreBattery(context: Context) {
         .onFailure { context.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
     val context = LocalContext.current
@@ -94,7 +100,8 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
     val status by injector.status.collectAsStateWithLifecycle()
     val adbStatus by adb.status.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(settings.activationMethod.ordinal) }
-    var shizuku by remember { mutableStateOf(ShizukuGate.state(context)) }
+    var rootState by remember { mutableStateOf(if (status.backend == Backend.Root) RootState.Ready else RootState.Unknown) }
+    var checkingRoot by remember { mutableStateOf(false) }
     var battery by remember { mutableStateOf(ignoringBattery(context)) }
     var test by remember { mutableStateOf(TestResult.Idle) }
     var testTarget by remember { mutableStateOf<Offset?>(null) }
@@ -102,11 +109,27 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
     val scope = rememberCoroutineScope()
     val rootView = LocalView.current
 
+    fun refreshRoot(andStart: Boolean = false) {
+        if (checkingRoot) return
+        checkingRoot = true
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { RootGate.check(15_000L) }
+            rootState = res
+            checkingRoot = false
+            if (andStart && res == RootState.Ready) {
+                settings.activationMethod = ActivationMethod.Root
+                test = TestResult.Idle
+                injector.restart()
+            }
+        }
+    }
+
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        shizuku = ShizukuGate.state(context)
         battery = ignoringBattery(context)
     }
-    LaunchedEffect(tab) { shizuku = ShizukuGate.state(context) }
+    LaunchedEffect(status.backend) {
+        if (status.backend == Backend.Root) rootState = RootState.Ready
+    }
 
     fun startWith(method: ActivationMethod) {
         settings.activationMethod = method
@@ -146,7 +169,7 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
                 .padding(start = 20.dp, end = 20.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Status + teste de toque real
+            // 服务状态 + 虚拟触控实测
             KlyroCard {
                 Row(
                     Modifier.fillMaxWidth().padding(16.dp),
@@ -163,7 +186,7 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
                         Text(
                             stringResource(
                                 when (status.backend) {
-                                    Backend.Shizuku -> R.string.act_status_shizuku
+                                    Backend.Root -> R.string.act_status_root
                                     Backend.Adb -> R.string.act_status_adb
                                     Backend.None -> R.string.act_status_off
                                 },
@@ -227,7 +250,7 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
             }
 
             KlyroSegmented(
-                listOf(stringResource(R.string.method_shizuku), stringResource(R.string.method_wireless)),
+                listOf(stringResource(R.string.method_root), stringResource(R.string.method_wireless)),
                 selected = tab,
                 onSelect = { tab = it },
             )
@@ -235,39 +258,32 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
             KlyroCard {
                 when (tab) {
                     0 -> {
-                        KlyroStep(1, stringResource(R.string.act_shizuku_installed), done = shizuku != ShizukuState.NotInstalled) {
-                            if (shizuku == ShizukuState.NotInstalled) {
-                                KlyroButton(stringResource(R.string.act_shizuku_get), onClick = {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    )
-                                })
+                        val rootNote = when (rootState) {
+                            RootState.Ready -> stringResource(R.string.act_root_granted)
+                            RootState.NotRooted -> stringResource(R.string.act_root_not_found)
+                            RootState.Denied -> stringResource(R.string.act_root_denied)
+                            RootState.Unknown -> stringResource(R.string.act_root_note)
+                        }
+                        KlyroStep(1, stringResource(R.string.act_root_permission), done = rootState == RootState.Ready, note = rootNote) {
+                            if (rootState != RootState.Ready) {
+                                KlyroButton(
+                                    if (checkingRoot) tr("Checking…", "Verificando…", "检测中…") else stringResource(R.string.act_root_grant),
+                                    enabled = !checkingRoot,
+                                    onClick = { refreshRoot(andStart = false) },
+                                )
                             }
                         }
                         KlyroDivider()
-                        val running = shizuku == ShizukuState.NoPermission || shizuku == ShizukuState.Ready
-                        KlyroStep(2, stringResource(R.string.act_shizuku_running), done = running, note = if (running) null else stringResource(R.string.act_shizuku_running_note)) {
-                            if (!running) {
-                                KlyroButton(stringResource(R.string.act_shizuku_open), enabled = shizuku != ShizukuState.NotInstalled, onClick = {
-                                    context.packageManager.getLaunchIntentForPackage(ShizukuGate.PACKAGE)
-                                        ?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                })
-                            }
-                        }
-                        KlyroDivider()
-                        KlyroStep(3, stringResource(R.string.act_shizuku_permission), done = shizuku == ShizukuState.Ready) {
-                            if (shizuku != ShizukuState.Ready) {
-                                KlyroButton(stringResource(R.string.act_shizuku_authorize), enabled = shizuku == ShizukuState.NoPermission, onClick = {
-                                    ShizukuGate.requestPermission { shizuku = ShizukuGate.state(context) }
-                                })
-                            }
-                        }
-                        KlyroDivider()
-                        KlyroStep(4, stringResource(R.string.act_start_service), done = status.backend == Backend.Shizuku) {
-                            KlyroButton(stringResource(R.string.act_start), primary = true, enabled = shizuku == ShizukuState.Ready, onClick = {
-                                startWith(ActivationMethod.Shizuku)
-                            })
+                        KlyroStep(2, stringResource(R.string.act_start_service), done = status.backend == Backend.Root) {
+                            KlyroButton(
+                                stringResource(R.string.act_start),
+                                primary = true,
+                                enabled = !checkingRoot,
+                                onClick = {
+                                    if (rootState == RootState.Ready) startWith(ActivationMethod.Root)
+                                    else refreshRoot(andStart = true)
+                                },
+                            )
                         }
                     }
                     else -> {
@@ -284,7 +300,7 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
                 }
             }
 
-            // Permissões do sistema
+            // 系统权限
             Text(
                 stringResource(R.string.perm_title),
                 style = MaterialTheme.typography.labelLarge,
@@ -297,9 +313,9 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
                 }
             }
 
-            // Tecla que liga/desliga os controles
+            // 键位映射总开关热键
             Text(
-                tr("Controls on/off key", "Tecla de liga/desliga dos controles"),
+                tr("Controls on/off key", "Tecla de liga/desliga dos controles", "键位映射开关快捷键"),
                 style = MaterialTheme.typography.labelLarge,
                 color = KlyroColors.TextMuted,
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp),
@@ -308,18 +324,22 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
             KlyroCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        tr("Press it in-game to turn the controls off and type in the chat. Shift + Esc + K is an emergency stop.",
-                            "Aperte no jogo para desligar os controles e digitar no chat. Shift + Esc + K é a parada de emergência."),
+                        tr(
+                            "Press it in-game to turn the controls off and type in the chat. Shift + Esc + K is an emergency stop.",
+                            "Aperte no jogo para desligar os controles e digitar no chat. Shift + Esc + K é a parada de emergência.",
+                            "游戏中按下此键可一键暂停映射方便打字；按 Shift + Esc + K 可紧急停止所有映射。",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = KlyroColors.TextMuted,
                     )
                     val keys = listOf(
-                        0 to tr("None", "Nenhuma"),
+                        0 to tr("None", "Nenhuma", "无"),
+                        KeyEvent.KEYCODE_GRAVE to "` (~)",
                         KeyEvent.KEYCODE_F8 to "F8", KeyEvent.KEYCODE_F9 to "F9", KeyEvent.KEYCODE_F10 to "F10",
                         KeyEvent.KEYCODE_F11 to "F11", KeyEvent.KEYCODE_F12 to "F12",
                         KeyEvent.KEYCODE_BREAK to "Pause", KeyEvent.KEYCODE_SCROLL_LOCK to "ScrLk",
                     )
-                    androidx.compose.foundation.layout.FlowRow(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -341,9 +361,9 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
                 }
             }
 
-            // Teclados e mouses que o Klyro usa
+            // 已连接的键鼠设备过滤
             Text(
-                tr("Keyboards and mice", "Teclados e mouses"),
+                tr("Keyboards and mice", "Teclados e mouses", "已识别的键盘与鼠标"),
                 style = MaterialTheme.typography.labelLarge,
                 color = KlyroColors.TextMuted,
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp),
@@ -353,7 +373,7 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
             KlyroCard {
                 if (devices.isEmpty()) {
                     Text(
-                        tr("No keyboard or mouse connected.", "Nenhum teclado ou mouse conectado."),
+                        tr("No keyboard or mouse connected.", "Nenhum teclado ou mouse conectado.", "当前未检测到外接键盘或鼠标。"),
                         style = MaterialTheme.typography.bodySmall,
                         color = KlyroColors.TextMuted,
                         modifier = Modifier.padding(16.dp),
@@ -370,7 +390,7 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
                             Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                             Text(kind, style = MaterialTheme.typography.bodySmall, color = KlyroColors.TextMuted)
                         }
-                        androidx.compose.material3.Switch(
+                        Switch(
                             checked = used,
                             onCheckedChange = { on ->
                                 ignored = if (on) ignored - name else ignored + name
@@ -383,19 +403,28 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
                 }
             }
 
-            // Idioma do app (inglês é o padrão)
+            // 界面语言（默认简体中文）
             Text(
                 stringResource(R.string.lang_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = KlyroColors.TextMuted,
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp),
             )
+            val currentLang = Lang.current(context)
             KlyroSegmented(
-                listOf("English", "Português"),
-                selected = if (Lang.current(context) == Lang.PT) 1 else 0,
+                listOf("简体中文", "English", "Português"),
+                selected = when (currentLang) {
+                    Lang.EN -> 1
+                    Lang.PT -> 2
+                    else -> 0
+                },
                 onSelect = { i ->
-                    val code = if (i == 1) Lang.PT else Lang.EN
-                    if (code != Lang.current(context)) {
+                    val code = when (i) {
+                        1 -> Lang.EN
+                        2 -> Lang.PT
+                        else -> Lang.ZH
+                    }
+                    if (code != currentLang) {
                         Lang.set(context, code)
                         (context as? android.app.Activity)?.recreate()
                     }
@@ -407,7 +436,7 @@ fun ActivationScreen(onBack: () -> Unit, onOpenPairing: () -> Unit) {
 
 private const val TEST_POINTER = 9001
 
-/** Teclados e mouses físicos conectados (nome, tipo). */
+/** 获取当前已连接的物理键盘和鼠标（名称，类型）。 */
 private fun inputDeviceNames(): List<Pair<String, String>> =
     android.view.InputDevice.getDeviceIds().toList().mapNotNull { android.view.InputDevice.getDevice(it) }
         .filter { !it.isVirtual }
@@ -415,9 +444,9 @@ private fun inputDeviceNames(): List<Pair<String, String>> =
             val keyboard = d.keyboardType == android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC
             val mouse = d.supportsSource(android.view.InputDevice.SOURCE_MOUSE)
             when {
-                keyboard && mouse -> d.name to tr("Keyboard + mouse", "Teclado + mouse")
-                keyboard -> d.name to tr("Keyboard", "Teclado")
-                mouse -> d.name to "Mouse"
+                keyboard && mouse -> d.name to tr("Keyboard + mouse", "Teclado + mouse", "键盘 + 鼠标")
+                keyboard -> d.name to tr("Keyboard", "Teclado", "键盘")
+                mouse -> d.name to tr("Mouse", "Mouse", "鼠标")
                 else -> null
             }
         }

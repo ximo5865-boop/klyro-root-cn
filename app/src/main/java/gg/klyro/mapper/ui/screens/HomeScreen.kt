@@ -177,9 +177,9 @@ fun HomeScreen(
                     )
                     Text(
                         when (touch.backend) {
-                            Backend.Shizuku -> tr("Shizuku active", "Shizuku ativo")
-                            Backend.Adb -> tr("Wireless ADB active", "ADB sem fio ativo")
-                            Backend.None -> tr("Service inactive", "Serviço inativo")
+                            Backend.Root -> tr("Root active", "Root ativo", "Root 已激活")
+                            Backend.Adb -> tr("Wireless ADB active", "ADB sem fio ativo", "无线调试已激活")
+                            Backend.None -> tr("Service inactive", "Serviço inativo", "服务未启动")
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (connected) MinimalGreen else MinimalTextMuted,
@@ -200,7 +200,7 @@ fun HomeScreen(
                     ) {
                         Icon(
                             painterResource(R.drawable.ic_stat_klyro),
-                            contentDescription = tr("Import .krylogg", "Importar .krylogg"),
+                            contentDescription = tr("Import .krylogg", "Importar .krylogg", "导入 .krylogg 配置"),
                             tint = Color.White,
                             modifier = Modifier.size(14.dp),
                         )
@@ -275,7 +275,7 @@ fun HomeScreen(
                             )
                             Icon(
                                 painterResource(R.drawable.close_24px),
-                                contentDescription = tr("Close", "Fechar"),
+                                contentDescription = tr("Close", "Fechar", "关闭"),
                                 tint = MinimalTextMuted,
                                 modifier = Modifier.size(16.dp),
                             )
@@ -308,13 +308,13 @@ fun HomeScreen(
                                 )
                                 Column {
                                     Text(
-                                        if (connected) tr("Ready", "Motor de injeção pronto") else tr("Activation required", "Ativação necessária"),
+                                        if (connected) tr("Ready", "Motor de injeção pronto", "映射引擎已就绪") else tr("Activation required", "Ativação necessária", "需要激活映射服务"),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = Color.White,
                                     )
                                     Text(
-                                        if (connected) tr("Tap the floating button in-game to open the menu", "Toque na estrela dentro do jogo para abrir o menu")
-                                        else tr("Tap here to activate with Shizuku or Wireless debugging", "Toque aqui para ativar via Shizuku ou Depuração sem fio"),
+                                        if (connected) tr("Tap the floating button in-game to open the menu", "Toque na estrela dentro do jogo para abrir o menu", "进入游戏后点击左侧悬浮按钮打开控制面板")
+                                        else tr("Tap here to activate with Root or Wireless debugging", "Toque aqui para ativar via Root ou Depuração sem fio", "点击此处通过 Root 一键激活（或使用无线调试）"),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MinimalTextMuted,
                                     )
@@ -326,7 +326,7 @@ fun HomeScreen(
                                 border = BorderStroke(1.dp, MinimalBorder),
                             ) {
                                 Text(
-                                    if (connected) "Configurar" else tr("Activate", "Ativar"),
+                                    if (connected) tr("Settings", "Configurar", "设置") else tr("Activate", "Ativar", "去激活"),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
@@ -337,22 +337,22 @@ fun HomeScreen(
 
                         HorizontalDivider(color = MinimalBorder)
 
-                        // Linha compacta de Teclado e Mouse (sem poluição de nomes internos)
+                        // 键盘与鼠标连接状态
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             MinimalDevicePill(
                                 icon = R.drawable.keyboard_24px,
-                                label = tr("Keyboard", "Teclado"),
-                                status = if (devices.hasKeyboard) tr("Connected", "Conectado") else "Ausente",
+                                label = tr("Keyboard", "Teclado", "键盘"),
+                                status = if (devices.hasKeyboard) tr("Connected", "Conectado", "已连接") else tr("Not connected", "Ausente", "未连接"),
                                 active = devices.hasKeyboard,
                                 modifier = Modifier.weight(1f),
                             )
                             MinimalDevicePill(
                                 icon = R.drawable.gi_unlock,
-                                label = "Mouse",
-                                status = if (devices.hasMouse) tr("Connected", "Conectado") else "Ausente",
+                                label = tr("Mouse", "Mouse", "鼠标"),
+                                status = if (devices.hasMouse) tr("Connected", "Conectado", "已连接") else tr("Not connected", "Ausente", "未连接"),
                                 active = devices.hasMouse,
                                 modifier = Modifier.weight(1f),
                             )
@@ -372,7 +372,7 @@ fun HomeScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            tr("Games", "Jogos"),
+                            tr("Games", "Jogos", "我的游戏"),
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                         )
@@ -395,7 +395,7 @@ fun HomeScreen(
                         ) {
                             Icon(painterResource(R.drawable.add_24px), null, modifier = Modifier.size(15.dp))
                             Text(
-                                tr("Add", "Adicionar"),
+                                tr("Add", "Adicionar", "添加"),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -493,7 +493,11 @@ fun HomeScreen(
                                     modifier = Modifier.size(10.dp),
                                 )
                                 Text(
-                                    "${activeProfile.name}.krylogg · ${activeProfile.mapping.components.size} teclas",
+                                    tr(
+                                        "${activeProfile.name}.krylogg · ${activeProfile.mapping.components.size} keys",
+                                        "${activeProfile.name}.krylogg · ${activeProfile.mapping.components.size} teclas",
+                                        "${activeProfile.name}.krylogg · ${activeProfile.mapping.components.size} 个按键",
+                                    ),
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                     color = MinimalTextMuted,
                                     maxLines = 1,
@@ -502,14 +506,14 @@ fun HomeScreen(
                             }
                         }
 
-                        // Botão de Configs (.krylogg) do jogo
+                        // 游戏配置文件入口
                         IconButton(
                             onClick = { configGame = game },
                             modifier = Modifier.size(34.dp),
                         ) {
                             Icon(
                                 painterResource(R.drawable.open_in_new_24px),
-                                contentDescription = tr("Export / .krylogg configs", "Exportar / Configs .krylogg"),
+                                contentDescription = tr("Export / .krylogg configs", "Exportar / Configs .krylogg", "导出/管理 .krylogg 配置"),
                                 tint = MinimalTextMuted,
                                 modifier = Modifier.size(17.dp),
                             )
@@ -567,13 +571,17 @@ fun HomeScreen(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(painterResource(R.drawable.ic_stat_klyro), null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    Text(tr(".krylogg configs · ${game.name}", "Configs .krylogg · ${game.name}"), style = MaterialTheme.typography.titleMedium)
+                    Text(tr(".krylogg configs · ${game.name}", "Configs .krylogg · ${game.name}", "键位配置 · ${game.name}"), style = MaterialTheme.typography.titleMedium)
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Arquivos .krylogg: ao enviar para alguém, basta tocar no arquivo para o app abrir e importar sozinho.",
+                        tr(
+                            ".krylogg files: send to anyone and tapping the file opens and imports it automatically.",
+                            "Arquivos .krylogg: ao enviar para alguém, basta tocar no arquivo para o app abrir e importar sozinho.",
+                            ".krylogg 配置文件：分享给好友后，直接点击文件即可自动打开 Klyro 并导入方案。",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MinimalTextMuted,
                     )
@@ -597,10 +605,10 @@ fun HomeScreen(
                             ) {
                                 Column {
                                     Text(p.name, fontWeight = FontWeight.Bold, color = Color.White)
-                                    Text(tr("${p.mapping.components.size} controls", "${p.mapping.components.size} controles"), style = MaterialTheme.typography.labelSmall, color = MinimalTextMuted)
+                                    Text(tr("${p.mapping.components.size} controls", "${p.mapping.components.size} controles", "${p.mapping.components.size} 个控件"), style = MaterialTheme.typography.labelSmall, color = MinimalTextMuted)
                                 }
                                 if (isActive) {
-                                    Text(tr("Active", "Ativa"), style = MaterialTheme.typography.labelSmall, color = MinimalGreen, fontWeight = FontWeight.Bold)
+                                    Text(tr("Active", "Ativa", "当前使用"), style = MaterialTheme.typography.labelSmall, color = MinimalGreen, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -615,7 +623,7 @@ fun HomeScreen(
                                     val code = mappingRepo.export(gp.active, game.packageName)
                                     context.getSystemService(ClipboardManager::class.java)
                                         .setPrimaryClip(ClipData.newPlainText("Klyro Config", code))
-                                    localNotice = tr(".krylogg code copied!", "Código .krylogg copiado!")
+                                    localNotice = tr(".krylogg code copied!", "Código .krylogg copiado!", "已复制 .krylogg 配置代码！")
                                 }
                                 configGame = null
                             },
@@ -623,7 +631,7 @@ fun HomeScreen(
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text(tr("Share .krylogg", "Compartilhar .krylogg"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(tr("Share .krylogg", "Compartilhar .krylogg", "分享配置文件"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                         FilledTonalButton(
                             onClick = {
@@ -631,12 +639,12 @@ fun HomeScreen(
                                 val code = mappingRepo.export(gp.active, game.packageName)
                                 context.getSystemService(ClipboardManager::class.java)
                                     .setPrimaryClip(ClipData.newPlainText("Klyro Config", code))
-                                localNotice = tr("Saved: ${file.name} (and copied)", "Salvo: ${file.name} (e copiado)")
+                                localNotice = tr("Saved: ${file.name} (and copied)", "Salvo: ${file.name} (e copiado)", "已保存 ${file.name}（并复制到剪贴板）")
                                 configGame = null
                             },
                             shape = RoundedCornerShape(10.dp),
                         ) {
-                            Text(tr("Copy", "Copiar"), fontSize = 12.sp)
+                            Text(tr("Copy", "Copiar", "复制"), fontSize = 12.sp)
                         }
                     }
 
@@ -645,7 +653,7 @@ fun HomeScreen(
                     OutlinedTextField(
                         value = pasteCode,
                         onValueChange = { pasteCode = it },
-                        placeholder = { Text(tr("Paste a KLYRO-V1: code...", "Colar código KLYRO-V1:..."), fontSize = 12.sp) },
+                        placeholder = { Text(tr("Paste a KLYRO-V1: code...", "Colar código KLYRO-V1:...", "粘贴 KLYRO-V1: 配置代码…"), fontSize = 12.sp) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -658,7 +666,7 @@ fun HomeScreen(
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text(tr("Open .krylogg file", "Abrir arquivo .krylogg"), fontSize = 12.sp, color = Color.White)
+                            Text(tr("Open .krylogg file", "Abrir arquivo .krylogg", "选择 .krylogg 文件"), fontSize = 12.sp, color = Color.White)
                         }
                         FilledTonalButton(
                             onClick = {
@@ -671,22 +679,22 @@ fun HomeScreen(
                                     gp = gp.copy(activeId = imported.id, profiles = gp.profiles + imported)
                                     mappingRepo.saveProfiles(game.packageName, gp)
                                     refreshTick++
-                                    localNotice = tr("Config '${imported.name}.krylogg' imported!", "Config '${imported.name}.krylogg' importada!")
+                                    localNotice = tr("Config '${imported.name}.krylogg' imported!", "Config '${imported.name}.krylogg' importada!", "已导入配置「${imported.name}.krylogg」！")
                                     configGame = null
                                 } else {
-                                    localNotice = tr("Invalid code: this is not a Klyro config", "Código inválido: isso não é uma config do Klyro")
+                                    localNotice = tr("Invalid code: this is not a Klyro config", "Código inválido: isso não é uma config do Klyro", "配置代码无效：不是有效的 Klyro 配置")
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
                         ) {
-                            Text(tr("Import", "Importar"), fontSize = 12.sp)
+                            Text(tr("Import", "Importar", "导入"), fontSize = 12.sp)
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { configGame = null }) {
-                    Text(tr("Close", "Fechar"), color = Color.White)
+                    Text(tr("Close", "Fechar", "关闭"), color = Color.White)
                 }
             },
         )

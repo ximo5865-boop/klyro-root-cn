@@ -8,24 +8,26 @@ import gg.klyro.mapper.inject.PointerState
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.lang.reflect.Method
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.security.MessageDigest
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /**
- * Servidor do Klyro. Roda num processo com permissão de shell, iniciado pelo app via
- * Shizuku ou Depuração sem fio:
+ * Klyro 映射服务守护进程，以 Root 或 ADB Shell 权限运行：
  *
- *   CLASSPATH=<apk> app_process / gg.klyro.mapper.server.InjectServer <uid do app> <pasta das libs>
+ *   CLASSPATH=<apk> app_process / gg.klyro.mapper.server.InjectServer <uid> <libsDir> [stamp] [token]
  *
- * - Injeta toques (multitoque) na tela.
- * - Lê teclado e mouse direto do /dev/input e manda para o app, sem nenhuma janela tomar o foco do jogo.
- * - Agarra o mouse quando a mira trava, para o cursor não mexer nem clicar no jogo.
- *
- * Só aceita conexões do app dono (confere o uid de quem conecta).
- * Baseado nas técnicas do XtMapper (GPL-3.0) e do scrcpy (Apache-2.0).
+ * - 通过 InputManager 注入多点触控事件。
+ * - 直接从 /dev/input 读取物理键盘/鼠标，不抢占游戏窗口焦点。
+ * - 优先使用 UID 校验的 LocalServerSocket；同时支持带随机会话密钥校验的 127.0.0.1 容灾通道
+ *   （兼容 Magisk / KernelSU / APatch 在高版本 Android 上的 SELinux 策略）。
  */
 object InjectServer {
     const val SOCKET_NAME = "klyro_inject"
+    const val TCP_PORT = 27189
 
     // app → servidor
     const val OP_PING: Byte = 0
@@ -93,14 +95,16 @@ object InjectServer {
     @Volatile private var mouseGrabbed = false
     /** Identifica a instalação do app que iniciou este servidor (o app reinicia o servidor se mudar). */
     private var stamp = 0L
+    private var tcpServer: ServerSocket? = null
 
     @JvmStatic
     fun main(args: Array<String>) {
         val allowedUid = args.getOrNull(0)?.toIntOrNull() ?: run {
-            System.err.println("uso: InjectServer <uid> <pasta das libs>")
+            System.err.println("uso: InjectServer <uid> <pasta das libs> [stamp] [token]")
             exitProcess(2)
         }
         stamp = args.getOrNull(2)?.toLongOrNull() ?: 0L
+        val authToken = args.getOrNull(3).orEmpty()
         args.getOrNull(1)?.let { dir ->
             runCatching { System.load("$dir/libklyroinput.so") }
                 .onSuccess { println("lib ok: $dir") }
@@ -121,18 +125,60 @@ object InjectServer {
             System.err.println("socket em uso: ${e.message}")
             exitProcess(1)
         }
+        if (authToken.isNotEmpty()) {
+            startTcpFallback(authToken)
+        }
         thread(name = "evdev-scan", isDaemon = true) { scanLoop() }
         thread(name = "fg-watch", isDaemon = true) { foregroundWatchLoop() }
         thread(name = "fps", isDaemon = true) { fpsLoop() }
-        println("klyro server pronto (uid $allowedUid)")
+        println("klyro server pronto (uid $allowedUid, tcp=${tcpServer != null})")
         while (true) {
             val socket = server.accept()
             if (socket.peerCredentials.uid != allowedUid) {
                 runCatching { socket.close() }
                 continue
             }
-            thread(name = "client") { serve(socket) }
+            thread(name = "client-local") {
+                serve(
+                    DataInputStream(socket.inputStream.buffered()),
+                    DataOutputStream(socket.outputStream.buffered()),
+                ) { runCatching { socket.close() } }
+            }
         }
+    }
+
+    /** 127.0.0.1 容灾通道（需校验随机 token），避免部分 Root 环境 SELinux 限制 untrusted_app 连接 abstract socket。 */
+    private fun startTcpFallback(authToken: String) {
+        val expectedBytes = authToken.toByteArray(Charsets.UTF_8)
+        runCatching {
+            val srv = ServerSocket().apply {
+                reuseAddress = true
+                bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), TCP_PORT), 4)
+            }
+            tcpServer = srv
+            thread(name = "tcp-accept", isDaemon = true) {
+                while (!srv.isClosed) {
+                    val sock = runCatching { srv.accept() }.getOrNull() ?: break
+                    thread(name = "client-tcp") {
+                        try {
+                            sock.tcpNoDelay = true
+                            sock.soTimeout = 2000
+                            val input = DataInputStream(sock.getInputStream().buffered())
+                            val token = input.readUTF()
+                            if (!MessageDigest.isEqual(token.toByteArray(Charsets.UTF_8), expectedBytes)) {
+                                runCatching { sock.close() }
+                                return@thread
+                            }
+                            sock.soTimeout = 0
+                            val output = DataOutputStream(sock.getOutputStream().buffered())
+                            serve(input, output) { runCatching { sock.close() } }
+                        } catch (_: Exception) {
+                            runCatching { sock.close() }
+                        }
+                    }
+                }
+            }
+        }.onFailure { System.err.println("tcp fallback failed: ${it.message}") }
     }
 
     /** Procura teclados e mouses a cada 2 s (pega os que forem conectados depois). */
@@ -383,11 +429,9 @@ object InjectServer {
         }
     }
 
-    private fun serve(socket: LocalSocket) {
-        val output = DataOutputStream(socket.outputStream.buffered())
+    private fun serve(input: DataInputStream, output: DataOutputStream, closeConn: () -> Unit) {
         client = output
         try {
-            val input = DataInputStream(socket.inputStream.buffered())
             while (true) {
                 when (input.readByte()) {
                     OP_PING -> synchronized(writeLock) { output.writeByte(MSG_PONG.toInt()); output.writeLong(stamp); output.flush() }
@@ -405,6 +449,7 @@ object InjectServer {
                     OP_QUIT -> {
                         pointers.releaseAll()
                         setMouseGrab(false)
+                        runCatching { tcpServer?.close() }
                         exitProcess(0)
                     }
                 }
@@ -415,7 +460,7 @@ object InjectServer {
             setMouseGrab(false)
         } finally {
             if (client === output) client = null
-            runCatching { socket.close() }
+            closeConn()
         }
     }
 }

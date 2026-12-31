@@ -163,9 +163,9 @@ fun OverlaySheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        (if (touchReady) tr("Active", "Ativo") else tr("Inactive", "Inativo")) + " · " +
-                            (if (state.devices.hasKeyboard) tr("Keyboard OK", "Teclado OK") else tr("No keyboard", "Sem teclado")) +
-                            " · " + (if (state.devices.hasMouse) "Mouse OK" else tr("No mouse", "Sem mouse")),
+                        (if (touchReady) tr("Active", "Ativo", "已激活") else tr("Inactive", "Inativo", "未激活")) + " · " +
+                            (if (state.devices.hasKeyboard) tr("Keyboard OK", "Teclado OK", "键盘已连") else tr("No keyboard", "Sem teclado", "无键盘")) +
+                            " · " + (if (state.devices.hasMouse) tr("Mouse OK", "Mouse OK", "鼠标已连") else tr("No mouse", "Sem mouse", "无鼠标")),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = SheetTextMuted,
                         maxLines = 1,
@@ -189,15 +189,15 @@ fun OverlaySheet(
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(tr("Service stopped", "Serviço parado"), style = MaterialTheme.typography.labelSmall, color = SheetRed)
-                    Text(tr("Reconnect →", "Reconectar →"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(tr("Service stopped", "Serviço parado", "映射服务已停止"), style = MaterialTheme.typography.labelSmall, color = SheetRed)
+                    Text(tr("Reconnect →", "Reconectar →", "重新连接 →"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
 
-            // Editar e Mira
+            // 编辑键位与锁定视角
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                MiniAction(R.drawable.ic_stat_klyro, tr("Edit HUD", "Editar HUD"), highlighted = true, onClick = onEdit, modifier = Modifier.weight(1f))
-                MiniAction(R.drawable.gi_unlock, tr("Aim ($lockKey)", "Mira ($lockKey)"), highlighted = state.locked, onClick = onLock, modifier = Modifier.weight(1f))
+                MiniAction(R.drawable.ic_stat_klyro, tr("Edit HUD", "Editar HUD", "编辑键位"), highlighted = true, onClick = onEdit, modifier = Modifier.weight(1f))
+                MiniAction(R.drawable.gi_unlock, tr("Aim ($lockKey)", "Mira ($lockKey)", "锁定鼠标 ($lockKey)"), highlighted = state.locked, onClick = onLock, modifier = Modifier.weight(1f))
             }
 
             // Perfis
@@ -214,10 +214,10 @@ fun OverlaySheet(
                 }
             }
 
-            // Chaves
+            // 快捷开关
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                MiniChip(tr("Controls", "Controles"), state.controlsOn, Modifier.weight(1f)) { onControlsOn(!state.controlsOn) }
-                MiniChip(tr("Buttons", "Botões"), state.showControls, Modifier.weight(1f)) { onShowControls(!state.showControls) }
+                MiniChip(tr("Controls", "Controles", "映射开关"), state.controlsOn, Modifier.weight(1f)) { onControlsOn(!state.controlsOn) }
+                MiniChip(tr("Buttons", "Botões", "显示键位"), state.showControls, Modifier.weight(1f)) { onShowControls(!state.showControls) }
                 MiniChip("FPS", state.settings.showStats, Modifier.weight(1f)) { onShowStats(!state.settings.showStats) }
             }
 
@@ -227,17 +227,17 @@ fun OverlaySheet(
                 inactiveTrackColor = SheetCardElevated,
             )
             if (state.settings.showStats) {
-                Text(tr("Status position", "Posição do status"), style = MaterialTheme.typography.labelSmall, color = SheetTextMuted)
+                Text(tr("Status position", "Posição do status", "状态栏位置"), style = MaterialTheme.typography.labelSmall, color = SheetTextMuted)
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(
-                        tr("Split", "Lados"), tr("Top", "Topo"), tr("Left", "Esq."), tr("Right", "Dir."), tr("Bottom", "Baixo"),
+                        tr("Split", "Lados", "两侧"), tr("Top", "Topo", "顶部"), tr("Left", "Esq.", "左侧"), tr("Right", "Dir.", "右侧"), tr("Bottom", "Baixo", "底部"),
                     ).forEachIndexed { i, name ->
                         MiniChip(name, state.settings.statsStyle == i, Modifier.weight(1f)) { onStatsStyle(i) }
                     }
                 }
             }
-            MiniSlider(tr("Opacity", "Opacidade"), "${(state.settings.opacity * 100).toInt()}%", state.settings.opacity, 0f..1f, onOpacity, sliderColors)
-            MiniSlider(tr("Aim speed", "Velocidade da mira"), "%.2f".format(state.settings.mouseSensitivity), state.settings.mouseSensitivity, 0.2f..4f, onSensitivity, sliderColors)
+            MiniSlider(tr("Opacity", "Opacidade", "键位透明度"), "${(state.settings.opacity * 100).toInt()}%", state.settings.opacity, 0f..1f, onOpacity, sliderColors)
+            MiniSlider(tr("Aim speed", "Velocidade da mira", "视角灵敏度"), "%.2f".format(state.settings.mouseSensitivity), state.settings.mouseSensitivity, 0.2f..4f, onSensitivity, sliderColors)
 
             Text(
                 stringResource(R.string.overlay_stop),

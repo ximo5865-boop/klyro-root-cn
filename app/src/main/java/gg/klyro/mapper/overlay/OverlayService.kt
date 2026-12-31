@@ -149,7 +149,8 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
                 router.controlsOn = controlsOn.value && inGame.value
                 android.widget.Toast.makeText(
                     this@OverlayService,
-                    if (controlsOn.value) gg.klyro.mapper.ui.tr("Controls on", "Controles ligados") else gg.klyro.mapper.ui.tr("Controls off", "Controles desligados"),
+                    if (controlsOn.value) gg.klyro.mapper.ui.tr("Controls on", "Controles ligados", "已开启键位映射")
+                    else gg.klyro.mapper.ui.tr("Controls off", "Controles desligados", "已暂停键位映射（可正常打字）"),
                     android.widget.Toast.LENGTH_SHORT,
                 ).show()
             }
@@ -160,7 +161,11 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
                 engine.releaseAll()
                 controlsOn.value = false
                 router.controlsOn = false
-                android.widget.Toast.makeText(this@OverlayService, gg.klyro.mapper.ui.tr("Emergency stop: controls off", "Parada de emergência: controles desligados"), android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(
+                    this@OverlayService,
+                    gg.klyro.mapper.ui.tr("Emergency stop: controls off", "Parada de emergência: controles desligados", "紧急停止：已关闭全部键位映射"),
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
             }
         }
         lifecycleScope.launch {

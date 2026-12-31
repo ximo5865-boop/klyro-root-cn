@@ -1,6 +1,7 @@
 package gg.klyro.mapper.mapping
 
 import android.view.KeyEvent
+import gg.klyro.mapper.ui.tr
 
 /** Nome curto de uma tecla para mostrar no controle (ex.: KEYCODE_SPACE → ␣, KEYCODE_W → W). */
 fun keyLabel(keyCode: Int): String =
@@ -50,13 +51,13 @@ fun isModifierKey(code: Int) = code in setOf(
 
 /** Texto da atribuição: "W", "L-Shift", "Mouse-L", "Mouse-R", "Empty" se ainda não tem. */
 fun InputBinding.label(): String {
-    if (!isSet) return "Empty"
+    if (!isSet) return tr("Empty", "Vazio", "未设")
     return when (mouse) {
-        MouseButton.Left -> "Mouse-L"
-        MouseButton.Right -> "Mouse-R"
-        MouseButton.Middle -> "Mouse-M"
-        MouseButton.WheelUp -> "Wheel ↑"
-        MouseButton.WheelDown -> "Wheel ↓"
+        MouseButton.Left -> tr("Mouse-L", "Mouse-L", "左键")
+        MouseButton.Right -> tr("Mouse-R", "Mouse-R", "右键")
+        MouseButton.Middle -> tr("Mouse-M", "Mouse-M", "中键")
+        MouseButton.WheelUp -> tr("Wheel ↑", "Wheel ↑", "滚轮↑")
+        MouseButton.WheelDown -> tr("Wheel ↓", "Wheel ↓", "滚轮↓")
         MouseButton.None -> buildString {
             if (modifiers and KeyEvent.META_CTRL_ON != 0) append("Ctrl+")
             if (modifiers and KeyEvent.META_SHIFT_ON != 0) append("Shift+")

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.util.Base64
 import android.view.KeyEvent
 import androidx.core.content.FileProvider
+import gg.klyro.mapper.ui.tr
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -164,7 +165,7 @@ class MappingRepository(context: Context) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(
-            Intent.createChooser(sendIntent, "Compartilhar ${profile.name}$CONFIG_EXT")
+            Intent.createChooser(sendIntent, tr("Share ${profile.name}$CONFIG_EXT", "Compartilhar ${profile.name}$CONFIG_EXT", "分享 ${profile.name}$CONFIG_EXT"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
@@ -388,7 +389,7 @@ class MappingRepository(context: Context) {
     private fun profilesKey(game: String?) = "profiles:" + (game ?: "_default")
 
     companion object {
-        const val DEFAULT_NAME = "Padrão"
+        const val DEFAULT_NAME = "默认方案"
         const val CONFIG_EXT = ".krylogg"
         const val CONFIG_HEADER = "KLYRO-V1:"
         const val CONFIG_SCHEME = "klyro"
