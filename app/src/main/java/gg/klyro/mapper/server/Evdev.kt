@@ -100,7 +100,8 @@ class EvdevReader(val device: EvdevDevice, private val onEvent: (EvdevDevice, In
     @Volatile var alive = true
         private set
 
-    fun start() = thread(name = "evdev-${device.path}", isDaemon = true) {
+    fun start() = thread(name = "evdev-${device.path}", isDaemon = true, priority = Thread.MAX_PRIORITY) {
+        runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY) }
         val size = if (Process.is64Bit()) 24 else 16
         val buf = ByteArray(size)
         val bb = ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN)

@@ -39,7 +39,12 @@ data class RawInput(val type: Int, val code: Int, val value: Int)
  */
 class TouchInjector private constructor(private val context: Context) {
 
-    private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "touch-injector") }
+    private val io = Executors.newSingleThreadExecutor { r ->
+        Thread({
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
+            r.run()
+        }, "touch-injector").apply { priority = Thread.MAX_PRIORITY }
+    }
     private var conn: Closeable? = null
     private var out: DataOutputStream? = null
     private val listeners = CopyOnWriteArrayList<(RawInput) -> Unit>()
@@ -285,7 +290,8 @@ class TouchInjector private constructor(private val context: Context) {
     }
 
     /** 持续接收服务端回传的键盘/鼠标事件、前台应用及帧率信息。 */
-    private fun startReader(input: DataInputStream, c: Closeable) = thread(name = "server-input", isDaemon = true) {
+    private fun startReader(input: DataInputStream, c: Closeable) = thread(name = "server-input", isDaemon = true, priority = Thread.MAX_PRIORITY) {
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
         try {
             while (true) {
                 when (input.readByte()) {

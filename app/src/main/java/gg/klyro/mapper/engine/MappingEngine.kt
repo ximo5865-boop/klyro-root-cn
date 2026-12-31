@@ -46,11 +46,40 @@ class MappingEngine(
 
     @Volatile var settings: ControlsSettings = ControlsSettings()
 
+    /** 单轴后按优先（SOCD Last-Input-Priority）：W/S 互压后按覆盖，松开后自动弹回先按方向；A/D 同理。 */
+    private class DpadAxes {
+        val vertical = ArrayList<Int>(2)   // 0=上, 2=下（末尾为当前生效方向）
+        val horizontal = ArrayList<Int>(2) // 1=左, 3=右（末尾为当前生效方向）
+
+        fun press(dir: Int) {
+            val list = if (dir == 0 || dir == 2) vertical else horizontal
+            list.remove(dir)
+            list.add(dir)
+        }
+
+        fun release(dir: Int) {
+            val list = if (dir == 0 || dir == 2) vertical else horizontal
+            list.remove(dir)
+        }
+
+        fun dx(): Float = when (horizontal.lastOrNull()) {
+            1 -> -1f
+            3 -> 1f
+            else -> 0f
+        }
+
+        fun dy(): Float = when (vertical.lastOrNull()) {
+            0 -> -1f
+            2 -> 1f
+            else -> 0f
+        }
+    }
+
     /** Tecla física (normalizada) → controles que ela acionou. */
     private val activeByKey = HashMap<Int, MutableList<Int>>()
     private val activeByMouse = HashMap<MouseButton, MutableList<Int>>()
     private val repeatJobs = HashMap<Int, Job>()
-    private val dpadPressed = HashMap<Int, MutableSet<Int>>() // id do analógico → direções (0=cima 1=esq 2=baixo 3=dir)
+    private val dpadAxes = HashMap<Int, DpadAxes>()
     private val dpadDown = HashSet<Int>()
     private val dpadJobs = HashMap<Int, Job>()
     private var aimActive = false
@@ -114,11 +143,11 @@ class MappingEngine(
     private val holdJobs = HashMap<Int, Job>()
     private val holding = HashSet<Int>()
 
-    /** Toque rápido num botão (40 ms). */
+    /** 快速单点（25 ms，降低点击延迟）。 */
     private fun quickTap(c: MappingComponent) {
         scope.launch {
             injector.down(pid(c), cx(c), cy(c))
-            delay(40)
+            delay(25)
             injector.up(pid(c))
         }
     }
@@ -207,7 +236,7 @@ class MappingEngine(
                     MappingType.Dpad -> c.dpad.all().forEachIndexed { dir, b ->
                         if (b.matchesKey(keyCode, meta)) {
                             used = true
-                            dpadPressed.getOrPut(c.id) { mutableSetOf() }.add(dir)
+                            dpadAxes.getOrPut(c.id) { DpadAxes() }.press(dir)
                             activeByKey.getOrPut(norm) { mutableListOf() }.add(-(c.id * 10 + dir) - 1)
                             updateDpad(c)
                         }
@@ -224,7 +253,7 @@ class MappingEngine(
                 val v = -(token + 1)
                 val id = v / 10
                 val dir = v % 10
-                dpadPressed[id]?.remove(dir)
+                dpadAxes[id]?.release(dir)
                 mapping[id]?.let { updateDpad(it) }
             }
         }
@@ -261,7 +290,7 @@ class MappingEngine(
     private fun startRepeat(c: MappingComponent) {
         repeatJobs.remove(c.id)?.cancel()
         repeatJobs[c.id] = scope.launch {
-            val half = (c.intervalMs.coerceIn(30, 1000) / 2L).coerceAtLeast(15)
+            val half = (c.intervalMs.coerceIn(24, 1000) / 2L).coerceAtLeast(12)
             while (isActive) {
                 injector.down(pid(c), cx(c), cy(c))
                 delay(half)
@@ -272,13 +301,9 @@ class MappingEngine(
     }
 
     private fun updateDpad(c: MappingComponent) {
-        val dirs = dpadPressed[c.id].orEmpty()
-        var dx = 0f
-        var dy = 0f
-        if (0 in dirs) dy -= 1
-        if (1 in dirs) dx -= 1
-        if (2 in dirs) dy += 1
-        if (3 in dirs) dx += 1
+        val axes = dpadAxes[c.id]
+        val dx = axes?.dx() ?: 0f
+        val dy = axes?.dy() ?: 0f
         val id = pid(c)
         if (dx == 0f && dy == 0f) {
             dpadJobs.remove(c.id)?.cancel()
@@ -292,26 +317,24 @@ class MappingEngine(
         val targetX = centerX + dx / len * reach
         val targetY = centerY + dy / len * reach
         if (dpadDown.add(c.id)) {
-            // 首次按下摇杆：先在中心点落指，跨帧（约 12ms + 12ms）平滑拉向目标方向，
-            // 避免 DOWN 与 MOVE 落入同一游戏帧导致火影忍者 / Unity 摇杆不识别位移。
+            // 极速起手：中心落指后 7ms 直接满速拉到目标点（120/144Hz 下一帧即全速移动），
+            // 16ms 补发一次微偏移确保 60Hz 锁帧场景下也 100% 不吞移动事件。
             dpadJobs.remove(c.id)?.cancel()
             injector.down(id, centerX, centerY)
-            val midX = centerX + dx / len * (reach * 0.5f)
-            val midY = centerY + dy / len * (reach * 0.5f)
             dpadJobs[c.id] = scope.launch {
-                delay(12)
-                synchronized(this@MappingEngine) {
-                    if (c.id !in dpadDown) return@launch
-                    injector.move(id, midX, midY)
-                }
-                delay(12)
+                delay(7)
                 synchronized(this@MappingEngine) {
                     if (c.id !in dpadDown) return@launch
                     injector.move(id, targetX, targetY)
                 }
+                delay(9)
+                synchronized(this@MappingEngine) {
+                    if (c.id !in dpadDown) return@launch
+                    injector.move(id, targetX + 0.5f, targetY)
+                }
             }
         } else {
-            // 摇杆已处于按住状态：取消未完成的起手过渡，立即更新到最新方向
+            // 已按住期间换向（含 W/S、A/D 后按覆盖瞬切）：0ms 延迟直接移动到新方向
             dpadJobs.remove(c.id)?.cancel()
             injector.move(id, targetX, targetY)
         }
@@ -405,7 +428,7 @@ class MappingEngine(
         activeByMouse.clear()
         dpadJobs.values.forEach { it.cancel() }
         dpadJobs.clear()
-        dpadPressed.clear()
+        dpadAxes.clear()
         dpadDown.clear()
         if (aimActive) injector.up(aimPointerId)
         aimActive = false

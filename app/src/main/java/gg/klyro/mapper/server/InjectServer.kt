@@ -145,10 +145,11 @@ object InjectServer {
                 runCatching { socket.close() }
                 continue
             }
-            thread(name = "client-local") {
+            thread(name = "client-local", priority = Thread.MAX_PRIORITY) {
+                runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
                 serve(
-                    DataInputStream(socket.inputStream.buffered()),
-                    DataOutputStream(socket.outputStream.buffered()),
+                    DataInputStream(socket.inputStream.buffered(256)),
+                    DataOutputStream(socket.outputStream.buffered(256)),
                 ) { runCatching { socket.close() } }
             }
         }
@@ -166,18 +167,19 @@ object InjectServer {
             thread(name = "tcp-accept", isDaemon = true) {
                 while (!srv.isClosed) {
                     val sock = runCatching { srv.accept() }.getOrNull() ?: break
-                    thread(name = "client-tcp") {
+                    thread(name = "client-tcp", priority = Thread.MAX_PRIORITY) {
+                        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
                         try {
                             sock.tcpNoDelay = true
                             sock.soTimeout = 2000
-                            val input = DataInputStream(sock.getInputStream().buffered())
+                            val input = DataInputStream(sock.getInputStream().buffered(256))
                             val token = input.readUTF()
                             if (!MessageDigest.isEqual(token.toByteArray(Charsets.UTF_8), expectedBytes)) {
                                 runCatching { sock.close() }
                                 return@thread
                             }
                             sock.soTimeout = 0
-                            val output = DataOutputStream(sock.getOutputStream().buffered())
+                            val output = DataOutputStream(sock.getOutputStream().buffered(256))
                             serve(input, output) { runCatching { sock.close() } }
                         } catch (_: Exception) {
                             runCatching { sock.close() }
