@@ -134,8 +134,10 @@ data class MappingComponent(
     val layer: Int = 0,
     /** Troca de camada: qual camada a tecla liga/desliga. */
     val targetLayer: Int = 1,
-    /** Rodinha: ids dos botões do grupo, na ordem. */
+    /** 滚轮切键：按顺序轮换的目标按键 ID 列表。 */
     val cycleIds: List<Int> = emptyList(),
+    /** 方向摇杆对向键模式：false = 默认急停（W+S/A+D 同按静止，适合 FPS）；true = 后按优先（适合火影等格斗游戏）。 */
+    val lastInputPriority: Boolean = false,
 ) {
     /** Controle ainda sem atribuição (mostrado como "aguardando tecla"). */
     val needsBinding: Boolean

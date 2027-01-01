@@ -46,10 +46,14 @@ class MappingEngine(
 
     @Volatile var settings: ControlsSettings = ControlsSettings()
 
-    /** 单轴后按优先（SOCD Last-Input-Priority）：W/S 互压后按覆盖，松开后自动弹回先按方向；A/D 同理。 */
+    /**
+     * 方向摇杆按键顺序栈，同时支持两种对向键模式（按每个游戏的摇杆控件独立配置）：
+     * - lastPriority = false（默认急停 / FPS）：W+S 或 A+D 同时按住时输出 0（原地急停），松开其一立刻恢复另一方向。
+     * - lastPriority = true（后按优先 / 火影格斗）：后按下的方向覆盖先按方向，松开后自动弹回先按方向。
+     */
     private class DpadAxes {
-        val vertical = ArrayList<Int>(2)   // 0=上, 2=下（末尾为当前生效方向）
-        val horizontal = ArrayList<Int>(2) // 1=左, 3=右（末尾为当前生效方向）
+        val vertical = ArrayList<Int>(2)   // 0=上, 2=下（末尾为最后按下的方向）
+        val horizontal = ArrayList<Int>(2) // 1=左, 3=右（末尾为最后按下的方向）
 
         fun press(dir: Int) {
             val list = if (dir == 0 || dir == 2) vertical else horizontal
@@ -62,16 +66,18 @@ class MappingEngine(
             list.remove(dir)
         }
 
-        fun dx(): Float = when (horizontal.lastOrNull()) {
-            1 -> -1f
-            3 -> 1f
-            else -> 0f
+        fun dx(lastPriority: Boolean): Float = when {
+            horizontal.isEmpty() -> 0f
+            !lastPriority && horizontal.size >= 2 -> 0f
+            horizontal.last() == 1 -> -1f
+            else -> 1f
         }
 
-        fun dy(): Float = when (vertical.lastOrNull()) {
-            0 -> -1f
-            2 -> 1f
-            else -> 0f
+        fun dy(lastPriority: Boolean): Float = when {
+            vertical.isEmpty() -> 0f
+            !lastPriority && vertical.size >= 2 -> 0f
+            vertical.last() == 0 -> -1f
+            else -> 1f
         }
     }
 
@@ -81,6 +87,7 @@ class MappingEngine(
     private val repeatJobs = HashMap<Int, Job>()
     private val dpadAxes = HashMap<Int, DpadAxes>()
     private val dpadDown = HashSet<Int>()
+    private val dpadDownAt = HashMap<Int, Long>()
     private val dpadJobs = HashMap<Int, Job>()
     private var aimActive = false
     private var aimPointerId = 2000
@@ -302,11 +309,12 @@ class MappingEngine(
 
     private fun updateDpad(c: MappingComponent) {
         val axes = dpadAxes[c.id]
-        val dx = axes?.dx() ?: 0f
-        val dy = axes?.dy() ?: 0f
+        val dx = axes?.dx(c.lastInputPriority) ?: 0f
+        val dy = axes?.dy(c.lastInputPriority) ?: 0f
         val id = pid(c)
         if (dx == 0f && dy == 0f) {
             dpadJobs.remove(c.id)?.cancel()
+            dpadDownAt.remove(c.id)
             if (dpadDown.remove(c.id)) injector.up(id)
             return
         }
@@ -316,27 +324,47 @@ class MappingEngine(
         val reach = sizePx(c) / 2f * c.sensitivity.coerceIn(0.3f, 1f)
         val targetX = centerX + dx / len * reach
         val targetY = centerY + dy / len * reach
+        val now = android.os.SystemClock.uptimeMillis()
         if (dpadDown.add(c.id)) {
-            // 极速起手：中心落指后 7ms 直接满速拉到目标点（120/144Hz 下一帧即全速移动），
-            // 16ms 补发一次微偏移确保 60Hz 锁帧场景下也 100% 不吞移动事件。
+            // 两段极速拉出（8ms 到 55% 行程，16ms 到 100% 满速）：
+            // 高刷屏 8ms 即起步；60fps 或虚幻引擎动态摇杆（无畏契约手游）即便首帧合并，第二帧仍有 45% 半径拖拽确保 100% 响应。
+            dpadDownAt[c.id] = now
             dpadJobs.remove(c.id)?.cancel()
             injector.down(id, centerX, centerY)
+            val midX = centerX + dx / len * (reach * 0.55f)
+            val midY = centerY + dy / len * (reach * 0.55f)
             dpadJobs[c.id] = scope.launch {
-                delay(7)
+                delay(8)
+                synchronized(this@MappingEngine) {
+                    if (c.id !in dpadDown) return@launch
+                    injector.move(id, midX, midY)
+                }
+                delay(8)
                 synchronized(this@MappingEngine) {
                     if (c.id !in dpadDown) return@launch
                     injector.move(id, targetX, targetY)
                 }
-                delay(9)
-                synchronized(this@MappingEngine) {
-                    if (c.id !in dpadDown) return@launch
-                    injector.move(id, targetX + 0.5f, targetY)
-                }
             }
         } else {
-            // 已按住期间换向（含 W/S、A/D 后按覆盖瞬切）：0ms 延迟直接移动到新方向
+            // 已按住期间换向：立刻移动到新方向；若距落指不足 18ms，补发一次确保动态摇杆不吞斜向起手
             dpadJobs.remove(c.id)?.cancel()
             injector.move(id, targetX, targetY)
+            val elapsed = now - (dpadDownAt[c.id] ?: 0L)
+            if (elapsed in 0..18) {
+                dpadJobs[c.id] = scope.launch {
+                    delay(18 - elapsed)
+                    synchronized(this@MappingEngine) {
+                        if (c.id !in dpadDown) return@launch
+                        val cur = dpadAxes[c.id] ?: return@launch
+                        val cdx = cur.dx(c.lastInputPriority)
+                        val cdy = cur.dy(c.lastInputPriority)
+                        if (cdx != 0f || cdy != 0f) {
+                            val clen = hypot(cdx, cdy)
+                            injector.move(id, centerX + cdx / clen * reach, centerY + cdy / clen * reach)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -429,6 +457,7 @@ class MappingEngine(
         dpadJobs.values.forEach { it.cancel() }
         dpadJobs.clear()
         dpadAxes.clear()
+        dpadDownAt.clear()
         dpadDown.clear()
         if (aimActive) injector.up(aimPointerId)
         aimActive = false

@@ -1516,6 +1516,36 @@ private fun ControlPanel(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 KlyroSlider(value = c.sensitivity, range = 0.3f..1f, onChange = onSensitivity)
+                PanelLabel(tr("Opposite keys (W+S / A+D)", "Teclas opostas (W+S / A+D)", "对向键模式（W+S / A+D 同按）"), null)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    PanelChip(
+                        tr("Neutral stop (FPS)", "Neutro (FPS)", "默认急停（无畏契约）"),
+                        !c.lastInputPriority,
+                        Modifier.weight(1f),
+                    ) { onUpdate { it.copy(lastInputPriority = false) } }
+                    PanelChip(
+                        tr("Last key (Fighting)", "Última tecla (Luta)", "后按优先（火影忍者）"),
+                        c.lastInputPriority,
+                        Modifier.weight(1f),
+                    ) { onUpdate { it.copy(lastInputPriority = true) } }
+                }
+                Text(
+                    if (c.lastInputPriority) {
+                        tr(
+                            "Last key wins: holding W then pressing S moves down; releasing S snaps back to W.",
+                            "Última tecla vence: segurar W e apertar S desce; soltar S volta a subir.",
+                            "后按覆盖：先按 W 再同按 S 立刻往下走，松开 S 立刻弹回往上走（A/D 同理）。",
+                        )
+                    } else {
+                        tr(
+                            "Neutral: pressing opposite directions stops in place (best for FPS counter-strafing).",
+                            "Neutro: apertar direções opostas para no lugar (melhor para FPS).",
+                            "默认急停：W+S 或 A+D 同时按原地停下，松开其一恢复另一方向（适合 FPS 急停）。",
+                        )
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             else -> Unit
         }

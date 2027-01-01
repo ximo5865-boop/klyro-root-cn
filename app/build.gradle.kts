@@ -15,8 +15,8 @@ android {
         applicationId = "gg.klyro.mapper"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.1.3-root-cn"
+        versionCode = 5
+        versionName = "0.1.4-root-cn"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

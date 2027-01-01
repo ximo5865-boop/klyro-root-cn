@@ -111,6 +111,7 @@ fun OverlaySheet(
     onShowStats: (Boolean) -> Unit,
     onStatsStyle: (Int) -> Unit,
     onSensitivity: (Float) -> Unit,
+    onDpadSocd: (Boolean) -> Unit,
     onLock: () -> Unit,
     onStartInjector: () -> Unit,
     onEdit: () -> Unit,
@@ -219,6 +220,16 @@ fun OverlaySheet(
                 MiniChip(tr("Controls", "Controles", "映射开关"), state.controlsOn, Modifier.weight(1f)) { onControlsOn(!state.controlsOn) }
                 MiniChip(tr("Buttons", "Botões", "显示键位"), state.showControls, Modifier.weight(1f)) { onShowControls(!state.showControls) }
                 MiniChip("FPS", state.settings.showStats, Modifier.weight(1f)) { onShowStats(!state.settings.showStats) }
+            }
+
+            // 当前游戏若有方向摇杆，提供一键切换走位模式（默认急停 vs 后按优先），按游戏独立保存
+            val activeDpad = state.profiles?.active?.mapping?.components?.firstOrNull { it.type == MappingType.Dpad }
+            if (activeDpad != null) {
+                Text(tr("WASD movement mode", "Modo de movimento WASD", "WASD 走位模式（当前游戏独立保存）"), style = MaterialTheme.typography.labelSmall, color = SheetTextMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    MiniChip(tr("Neutral (FPS)", "Neutro (FPS)", "默认急停 (FPS)"), !activeDpad.lastInputPriority, Modifier.weight(1f)) { onDpadSocd(false) }
+                    MiniChip(tr("Last key (Naruto)", "Última tecla", "后按优先 (火影)"), activeDpad.lastInputPriority, Modifier.weight(1f)) { onDpadSocd(true) }
+                }
             }
 
             val sliderColors = SliderDefaults.colors(

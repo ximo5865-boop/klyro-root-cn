@@ -255,6 +255,25 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
         reloadMapping()
     }
 
+    /** 一键切换当前游戏所有方向摇杆的走位模式（默认急停 / 后按优先），并立即持久化到当前游戏方案。 */
+    private fun updateDpadSocd(lastInputPriority: Boolean) {
+        val gp = profiles.value ?: return
+        val updated = gp.copy(
+            profiles = gp.profiles.map { p ->
+                if (p.id != gp.activeId) p
+                else p.copy(
+                    mapping = HudMapping(
+                        p.mapping.components.map { c ->
+                            if (c.type == MappingType.Dpad) c.copy(lastInputPriority = lastInputPriority) else c
+                        },
+                    ),
+                )
+            },
+        )
+        mappings.saveProfiles(gamePackage, updated)
+        reloadMapping()
+    }
+
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.channel_overlay), NotificationManager.IMPORTANCE_LOW))
@@ -343,6 +362,7 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
                 onShowStats = { updateSettings(settings.value.copy(showStats = it)) },
                 onStatsStyle = { updateSettings(settings.value.copy(statsStyle = it)) },
                 onSensitivity = { updateSettings(settings.value.copy(mouseSensitivity = it)) },
+                onDpadSocd = { updateDpadSocd(it) },
                 onLock = {
                     setSheetOpen(false)
                     router.setLocked(true)

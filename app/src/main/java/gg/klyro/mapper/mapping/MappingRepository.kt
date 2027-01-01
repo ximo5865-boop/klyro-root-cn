@@ -316,6 +316,7 @@ class MappingRepository(context: Context) {
                     .put("layer", c.layer)
                     .put("targetLayer", c.targetLayer)
                     .put("cycleIds", JSONArray().apply { c.cycleIds.forEach { put(it) } })
+                    .put("lastInputPriority", c.lastInputPriority)
                     .put(
                         "dpad",
                         JSONObject()
@@ -366,6 +367,7 @@ class MappingRepository(context: Context) {
             layer = o.optInt("layer", 0),
             targetLayer = o.optInt("targetLayer", 1),
             cycleIds = o.optJSONArray("cycleIds")?.let { a -> List(a.length()) { a.getInt(it) } } ?: emptyList(),
+            lastInputPriority = o.optBoolean("lastInputPriority", false),
             dpad = if (d == null) DpadKeys() else DpadKeys(
                 up = d.optJSONObject("up")?.let(::bindingFromJson) ?: DpadKeys().up,
                 left = d.optJSONObject("left")?.let(::bindingFromJson) ?: DpadKeys().left,
