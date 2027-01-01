@@ -111,6 +111,7 @@ fun OverlaySheet(
     onShowStats: (Boolean) -> Unit,
     onStatsStyle: (Int) -> Unit,
     onSensitivity: (Float) -> Unit,
+    onSmoothAim: (Boolean) -> Unit,
     onDpadSocd: (Boolean) -> Unit,
     onLock: () -> Unit,
     onStartInjector: () -> Unit,
@@ -220,6 +221,13 @@ fun OverlaySheet(
                 MiniChip(tr("Controls", "Controles", "映射开关"), state.controlsOn, Modifier.weight(1f)) { onControlsOn(!state.controlsOn) }
                 MiniChip(tr("Buttons", "Botões", "显示键位"), state.showControls, Modifier.weight(1f)) { onShowControls(!state.showControls) }
                 MiniChip("FPS", state.settings.showStats, Modifier.weight(1f)) { onShowStats(!state.settings.showStats) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                MiniChip(
+                    tr("144Hz Smooth Aim", "Mira suave 144Hz", "蓝牙鼠标 144Hz 平滑补帧"),
+                    state.settings.smoothAim,
+                    Modifier.weight(1f),
+                ) { onSmoothAim(!state.settings.smoothAim) }
             }
 
             // 当前游戏若有方向摇杆，提供一键切换走位模式（默认急停 vs 后按优先），按游戏独立保存

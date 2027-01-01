@@ -362,6 +362,7 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
                 onShowStats = { updateSettings(settings.value.copy(showStats = it)) },
                 onStatsStyle = { updateSettings(settings.value.copy(statsStyle = it)) },
                 onSensitivity = { updateSettings(settings.value.copy(mouseSensitivity = it)) },
+                onSmoothAim = { updateSettings(settings.value.copy(smoothAim = it)) },
                 onDpadSocd = { updateDpadSocd(it) },
                 onLock = {
                     setSheetOpen(false)
@@ -411,27 +412,47 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
     /** Último evento de mouse recebido pela captura (para saber se o aparelho entrega o mouse). */
     private var lastCapturedEventAt = 0L
 
+    /** 144Hz VSYNC 节拍回调：仅在鼠标锁定时运行，保证蓝牙鼠标视角按最高刷新率逐帧平滑推进。 */
+    private var aimFrameRunning = false
+    private val aimFrameCallback = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!aimFrameRunning) return
+            engine.onAimFrame()
+            android.view.Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun setAimFrameLoop(on: Boolean) {
+        if (aimFrameRunning == on) return
+        aimFrameRunning = on
+        val ch = android.view.Choreographer.getInstance()
+        if (on) ch.postFrameCallback(aimFrameCallback) else ch.removeFrameCallback(aimFrameCallback)
+    }
+
     private fun handleCapturedPointer(event: android.view.MotionEvent): Boolean {
         lastCapturedEventAt = android.os.SystemClock.uptimeMillis()
         when (event.actionMasked) {
             android.view.MotionEvent.ACTION_MOVE -> {
-                val relX = event.getAxisValue(android.view.MotionEvent.AXIS_RELATIVE_X)
-                val relY = event.getAxisValue(android.view.MotionEvent.AXIS_RELATIVE_Y)
-                if (relX != 0f || relY != 0f) {
-                    for (h in 0 until event.historySize) {
-                        val hx = event.getHistoricalAxisValue(android.view.MotionEvent.AXIS_RELATIVE_X, h)
-                        val hy = event.getHistoricalAxisValue(android.view.MotionEvent.AXIS_RELATIVE_Y, h)
-                        if (hx != 0f || hy != 0f) router.onCapturedMove(hx, hy)
-                    }
-                    router.onCapturedMove(relX, relY)
+                var sumRelX = event.getAxisValue(android.view.MotionEvent.AXIS_RELATIVE_X)
+                var sumRelY = event.getAxisValue(android.view.MotionEvent.AXIS_RELATIVE_Y)
+                for (h in 0 until event.historySize) {
+                    sumRelX += event.getHistoricalAxisValue(android.view.MotionEvent.AXIS_RELATIVE_X, h)
+                    sumRelY += event.getHistoricalAxisValue(android.view.MotionEvent.AXIS_RELATIVE_Y, h)
+                }
+                if (sumRelX != 0f || sumRelY != 0f) {
+                    // 合并同一帧内所有历史采样为单次总位移，消除多次 0ms 并发 IPC 注入造成的抖动
+                    router.onCapturedMove(sumRelX, sumRelY)
                 } else {
                     val x = event.x
                     val y = event.y
                     if (kotlin.math.abs(x) < 350f && kotlin.math.abs(y) < 350f && (x != 0f || y != 0f)) {
+                        var sumX = x
+                        var sumY = y
                         for (h in 0 until event.historySize) {
-                            router.onCapturedMove(event.getHistoricalX(h), event.getHistoricalY(h))
+                            sumX += event.getHistoricalX(h)
+                            sumY += event.getHistoricalY(h)
                         }
-                        router.onCapturedMove(x, y)
+                        router.onCapturedMove(sumX, sumY)
                     } else {
                         val rx = event.rawX
                         val ry = event.rawY
@@ -498,6 +519,7 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
     private var captureUnsupported = false
 
     private fun setPointerCapture(on: Boolean) {
+        setAimFrameLoop(on)
         val dm = resources.displayMetrics
         engine.screenWidth = maxOf(dm.widthPixels, dm.heightPixels).toFloat()
         engine.screenHeight = minOf(dm.widthPixels, dm.heightPixels).toFloat()
@@ -648,9 +670,20 @@ class OverlayService : LifecycleService(), SavedStateRegistryOwner {
         PixelFormat.TRANSLUCENT,
     ).apply {
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        // 主动向系统申请屏幕最高刷新率（如 OPPO Pad 4 Pro 的 144Hz），确保 PointerCapture 窗口满帧运行
+        runCatching {
+            val dm = getSystemService(android.hardware.display.DisplayManager::class.java)
+            val disp = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+            val bestMode = disp?.supportedModes?.maxByOrNull { it.refreshRate }
+            if (bestMode != null) {
+                preferredDisplayModeId = bestMode.modeId
+                preferredRefreshRate = bestMode.refreshRate
+            }
+        }
     }
 
     override fun onDestroy() {
+        setAimFrameLoop(false)
         runCatching { unregisterReceiver(batteryReceiver) }
         router.controlsOn = false
         router.setLocked(false)

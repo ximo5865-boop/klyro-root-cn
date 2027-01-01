@@ -21,6 +21,8 @@ data class ControlsSettings(
     val showStats: Boolean = true,
     /** Posição dos selos de status (0 a 4, ver StatsLayer). */
     val statsStyle: Int = 0,
+    /** 蓝牙鼠标 144Hz 视角平滑补帧：按屏幕 VSYNC 逐帧平滑推进，消除 90~125Hz 鼠标的隔帧顿挫。 */
+    val smoothAim: Boolean = true,
 )
 
 /**
@@ -275,10 +277,17 @@ class MappingRepository(context: Context) {
         mouseSensitivity = prefs.getFloat("mouseSensitivity", 1f),
         showStats = prefs.getBoolean("showStats", true),
         statsStyle = prefs.getInt("statsStyle", 0),
+        smoothAim = prefs.getBoolean("smoothAim", true),
     )
 
     fun saveSettings(s: ControlsSettings) {
-        prefs.edit().putFloat("opacity", s.opacity).putFloat("mouseSensitivity", s.mouseSensitivity).putBoolean("showStats", s.showStats).putInt("statsStyle", s.statsStyle).apply()
+        prefs.edit()
+            .putFloat("opacity", s.opacity)
+            .putFloat("mouseSensitivity", s.mouseSensitivity)
+            .putBoolean("showStats", s.showStats)
+            .putInt("statsStyle", s.statsStyle)
+            .putBoolean("smoothAim", s.smoothAim)
+            .apply()
     }
 
     // ---------- JSON ----------
@@ -317,6 +326,7 @@ class MappingRepository(context: Context) {
                     .put("targetLayer", c.targetLayer)
                     .put("cycleIds", JSONArray().apply { c.cycleIds.forEach { put(it) } })
                     .put("lastInputPriority", c.lastInputPriority)
+                    .put("wheelCooldownMs", c.wheelCooldownMs)
                     .put(
                         "dpad",
                         JSONObject()
@@ -368,6 +378,7 @@ class MappingRepository(context: Context) {
             targetLayer = o.optInt("targetLayer", 1),
             cycleIds = o.optJSONArray("cycleIds")?.let { a -> List(a.length()) { a.getInt(it) } } ?: emptyList(),
             lastInputPriority = o.optBoolean("lastInputPriority", false),
+            wheelCooldownMs = o.optInt("wheelCooldownMs", -1),
             dpad = if (d == null) DpadKeys() else DpadKeys(
                 up = d.optJSONObject("up")?.let(::bindingFromJson) ?: DpadKeys().up,
                 left = d.optJSONObject("left")?.let(::bindingFromJson) ?: DpadKeys().left,

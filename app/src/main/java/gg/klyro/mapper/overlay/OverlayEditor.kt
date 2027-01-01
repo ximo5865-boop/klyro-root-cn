@@ -1550,6 +1550,22 @@ private fun ControlPanel(
             else -> Unit
         }
 
+        if (c.binding.mouse == MouseButton.WheelDown || c.binding.mouse == MouseButton.WheelUp || c.type == MappingType.WheelCycle) {
+            val shownCd = if (c.wheelCooldownMs >= 0) c.wheelCooldownMs else if (c.binding.mouse == MouseButton.WheelDown || c.type == MappingType.WheelCycle) 1000 else 0
+            PanelLabel(
+                tr("Wheel cooldown", "Cooldown da rodinha", "滚轮防连滚冷却"),
+                if (shownCd == 0) tr("Off", "Desligado", "关闭") else "${shownCd} ms (${"%.1f".format(shownCd / 1000f)}s)",
+            )
+            KlyroSlider(
+                value = shownCd.toFloat(),
+                range = 0f..2000f,
+                onChange = { v ->
+                    val snapped = ((v / 50f).roundToInt() * 50).coerceIn(0, 2000)
+                    onUpdate { it.copy(wheelCooldownMs = snapped) }
+                },
+            )
+        }
+
         if (c.type in setOf(MappingType.Button, MappingType.FireButton, MappingType.RepeatTap)) {
             PanelLabel(tr("Trigger", "Disparo", "触发模式"), null)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {

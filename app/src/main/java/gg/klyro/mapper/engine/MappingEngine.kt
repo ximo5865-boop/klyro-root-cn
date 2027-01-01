@@ -93,7 +93,10 @@ class MappingEngine(
     private var aimPointerId = 2000
     private var aimX = 0f
     private var aimY = 0f
-    private var aimIdle: Job? = null
+    /** 待按 144Hz VSYNC 消费的鼠标累计增量（像素），避免每微移都创建/销毁协程。 */
+    private var pendingAimDx = 0f
+    private var pendingAimDy = 0f
+    private var lastAimInputAt = 0L
 
     private fun sizePx(c: MappingComponent) = if (c.size > 0) c.size else c.type.defaultSizeDp() * density
     private fun cx(c: MappingComponent) = c.x + sizePx(c) / 2
@@ -198,18 +201,34 @@ class MappingEngine(
         }
     }
 
-    // ---------- Rodinha ----------
+    // ---------- 滚轮与防误触冷却 ----------
     private val cycleIndex = HashMap<Int, Int>()
+    private val lastWheelAt = HashMap<Int, Long>()
 
-    /** Rodinha do mouse: +1 = para frente (próximo), -1 = para trás (anterior). */
+    private fun effectiveWheelCooldown(c: MappingComponent, dir: Int): Long =
+        if (c.wheelCooldownMs >= 0) c.wheelCooldownMs.toLong()
+        else if (dir < 0) DEFAULT_WHEEL_DOWN_COOLDOWN_MS else 0L
+
+    /** 鼠标滚轮：+1 = 向上滚，-1 = 向下滚（支持独立防连滚冷却，滚轮↓默认 1000ms）。 */
     @Synchronized
     fun onWheel(dir: Int) {
         if (dir == 0) return
+        val now = android.os.SystemClock.uptimeMillis()
         val button = if (dir > 0) MouseButton.WheelUp else MouseButton.WheelDown
-        mapping.components.filter { visible(it) && it.binding.mouse == button && it.type in TAP_TYPES }.forEach { quickTap(it) }
+        mapping.components.filter { visible(it) && it.binding.mouse == button && it.type in TAP_TYPES }.forEach { c ->
+            val cd = effectiveWheelCooldown(c, dir)
+            val last = lastWheelAt[c.id] ?: 0L
+            if (cd > 0 && now - last < cd) return@forEach
+            lastWheelAt[c.id] = now
+            quickTap(c)
+        }
         mapping.components.filter { visible(it) && it.type == MappingType.WheelCycle && it.cycleIds.isNotEmpty() }.forEach { cyc ->
+            val cd = effectiveWheelCooldown(cyc, dir)
+            val last = lastWheelAt[cyc.id] ?: 0L
+            if (cd > 0 && now - last < cd) return@forEach
             val targets = cyc.cycleIds.mapNotNull { mapping[it] }
             if (targets.isEmpty()) return@forEach
+            lastWheelAt[cyc.id] = now
             val cur = cycleIndex[cyc.id]
             val next = if (cur == null) (if (dir > 0) 0 else targets.size - 1) else Math.floorMod(cur + dir, targets.size)
             cycleIndex[cyc.id] = next
@@ -369,25 +388,77 @@ class MappingEngine(
     }
 
     /**
-     * Movimento relativo do mouse travado (em pixels) → controla a câmera do jogo (estilo Panda Mouse Pro / BlueStacks).
-     * Funciona se o usuário tiver adicionado "Mira", "Destravar mouse" ou qualquer um dos dois.
+     * 接收锁定鼠标的相对位移：零协程分配直接累计，由 144Hz VSYNC 节拍（[onAimFrame]）平滑推送；
+     * 若用户关闭「视角平滑」，则立即零延迟直出。
      */
     @Synchronized
     fun onMouseMove(dx: Float, dy: Float) {
         if (dx == 0f && dy == 0f) return
+        pendingAimDx += dx
+        pendingAimDy += dy
+        lastAimInputAt = android.os.SystemClock.uptimeMillis()
+        if (!settings.smoothAim) {
+            val sendDx = pendingAimDx
+            val sendDy = pendingAimDy
+            pendingAimDx = 0f
+            pendingAimDy = 0f
+            applyAimDelta(sendDx, sendDy)
+        }
+    }
+
+    /**
+     * 由 OverlayService 的 Choreographer 按屏幕最高刷新率（如 144Hz / 每 6.9ms）调用：
+     * - 开启「视角平滑」时，将 90~125Hz 蓝牙鼠标的增量按自适应比例平滑分摊到相邻 144Hz 帧中，消除隔帧停顿；
+     * - 同时以零分配方式检测静止超时自动抬手。
+     */
+    @Synchronized
+    fun onAimFrame() {
+        val now = android.os.SystemClock.uptimeMillis()
+        val adx = abs(pendingAimDx)
+        val ady = abs(pendingAimDy)
+        if (adx > 0.01f || ady > 0.01f) {
+            val mag = hypot(pendingAimDx, pendingAimDy)
+            val stepDx: Float
+            val stepDy: Float
+            if (!settings.smoothAim || mag < 1.0f) {
+                stepDx = pendingAimDx
+                stepDy = pendingAimDy
+                pendingAimDx = 0f
+                pendingAimDy = 0f
+            } else {
+                // 常规拉枪取 0.56（将 90~125Hz 蓝牙包平滑铺满 144Hz 帧）；大幅甩枪提速到 0.70 保持跟手不拖泥带水
+                val alpha = if (mag > 90f) 0.70f else 0.56f
+                stepDx = pendingAimDx * alpha
+                stepDy = pendingAimDy * alpha
+                pendingAimDx -= stepDx
+                pendingAimDy -= stepDy
+            }
+            applyAimDelta(stepDx, stepDy)
+        } else {
+            pendingAimDx = 0f
+            pendingAimDy = 0f
+            if (aimActive) {
+                val aim = mapping.components.firstOrNull { it.type == MappingType.Aim }
+                    ?: mapping.components.firstOrNull { it.type == MappingType.MouseUnlock }
+                if (aim?.releaseIdle != false && now - lastAimInputAt >= AIM_IDLE_MS) {
+                    releaseAim()
+                }
+            }
+        }
+    }
+
+    private fun applyAimDelta(dx: Float, dy: Float) {
+        if (dx == 0f && dy == 0f) return
         val aim = mapping.components.firstOrNull { it.type == MappingType.Aim }
             ?: mapping.components.firstOrNull { it.type == MappingType.MouseUnlock }
-        // Posição central da área de visão 360° (lado direito livre da tela, estilo BlueStacks / Panda Mouse Pro)
         val rawCenterX = aim?.let { cx(it) } ?: (screenWidth * 0.68f)
         val rawCenterY = aim?.let { cy(it) } ?: (screenHeight * 0.45f)
-        // Garante que o ponto inicial da câmera não caia em cima da borda nem muito no canto
         val centerX = rawCenterX.coerceIn(screenWidth * 0.35f, screenWidth * 0.85f)
         val centerY = rawCenterY.coerceIn(screenHeight * 0.20f, screenHeight * 0.78f)
         val id = aim?.let { pid(it) } ?: 2000
         val sensX = (aim?.sensitivity ?: 1.2f) * settings.mouseSensitivity
         val sensY = (aim?.sensitivityY ?: 1.2f) * settings.mouseSensitivity
 
-        // Raio amplo de arraste da câmera (mínimo 300dp), independente do ícone "View" ser pequeno na tela!
         val maxRadius = max(aim?.let { sizePx(it) } ?: 0f, 300f * density)
         val margin = 56f * density
         val minX = (screenWidth * 0.28f).coerceAtLeast(margin)
@@ -398,25 +469,23 @@ class MappingEngine(
         if (!aimActive) {
             aimPointerId = id
             aimX = centerX.coerceIn(minX, maxX)
-            aimY = centerY.coerceIn(minY, maxY)
+            aimY = centerY.coerceAtLeast(minY).coerceAtMost(maxY)
             injector.down(id, aimX, aimY)
             aimActive = true
         }
 
         val totalDx = dx * sensX
         val totalDy = dy * sensY
-        // Divide movimentos muito bruscos em passos suaves para motores Unity/Unreal (Free Fire, Critical Ops).
-        val steps = (max(abs(totalDx), abs(totalDy)) / (36f * density)).roundToInt().coerceIn(1, 6)
+        // 单帧仅做 1 次干净的 MOVE 注入（仅极大甩枪超过 120dp 时拆步），确保每个 VSYNC 帧时间戳唯一且不拥塞 IPC
+        val steps = (max(abs(totalDx), abs(totalDy)) / (120f * density)).roundToInt().coerceIn(1, 3)
         val stepX = totalDx / steps
         val stepY = totalDy / steps
 
         repeat(steps) {
             aimX += stepX
             aimY += stepY
-            // Sempre move o dedo primeiro para que a câmera gire de verdade!
             injector.move(id, aimX.coerceIn(minX, maxX), aimY.coerceIn(minY, maxY))
 
-            // Se chegou na borda da área de câmera ou da tela, solta e recomeça do centro para girar 360° infinitamente.
             val outOfBounds = hypot(aimX - centerX, aimY - centerY) > maxRadius ||
                 aimX <= minX || aimX >= maxX || aimY <= minY || aimY >= maxY
             if (outOfBounds) {
@@ -426,14 +495,6 @@ class MappingEngine(
                 injector.down(id, aimX, aimY)
             }
         }
-
-        aimIdle?.cancel()
-        if (aim?.releaseIdle != false) {
-            aimIdle = scope.launch {
-                delay(AIM_IDLE_MS)
-                releaseAim()
-            }
-        }
     }
 
     @Synchronized
@@ -441,6 +502,8 @@ class MappingEngine(
         if (!aimActive) return
         injector.up(aimPointerId)
         aimActive = false
+        pendingAimDx = 0f
+        pendingAimDy = 0f
     }
 
     /** Solta tudo (ao travar/destravar, perder o foco ou trocar de perfil). */
@@ -461,7 +524,8 @@ class MappingEngine(
         dpadDown.clear()
         if (aimActive) injector.up(aimPointerId)
         aimActive = false
-        aimIdle?.cancel()
+        pendingAimDx = 0f
+        pendingAimDy = 0f
         injector.releaseAll()
     }
 
@@ -470,6 +534,7 @@ class MappingEngine(
 
     private companion object {
         const val AIM_IDLE_MS = 650L
+        const val DEFAULT_WHEEL_DOWN_COOLDOWN_MS = 1000L
         val TAP_TYPES = setOf(MappingType.Button, MappingType.RepeatTap, MappingType.FireButton)
     }
 }

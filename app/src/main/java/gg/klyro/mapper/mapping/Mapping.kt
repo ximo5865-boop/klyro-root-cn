@@ -138,6 +138,8 @@ data class MappingComponent(
     val cycleIds: List<Int> = emptyList(),
     /** 方向摇杆对向键模式：false = 默认急停（W+S/A+D 同按静止，适合 FPS）；true = 后按优先（适合火影等格斗游戏）。 */
     val lastInputPriority: Boolean = false,
+    /** 滚轮防连滚冷却时间（ms）：-1 = 自动默认（滚轮↓ 默认 1000ms，滚轮↑ 默认 0ms）；>= 0 表示自定义毫秒数。 */
+    val wheelCooldownMs: Int = -1,
 ) {
     /** Controle ainda sem atribuição (mostrado como "aguardando tecla"). */
     val needsBinding: Boolean
